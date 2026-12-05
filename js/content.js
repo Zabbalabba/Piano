@@ -259,6 +259,12 @@ const SLIP_G = bars(
 );
 const ODE_A1 = 'E4/q E4 F4 G4 | G4 F4 E4 D4 | C4 C4 D4 E4 | E4/q. D4/e D4/h';
 const ODE_A2 = 'E4/q E4 F4 G4 | G4 F4 E4 D4 | C4 C4 D4 E4 | D4/q. C4/e C4/h';
+// Schumann, "Melodie" (Album for the Young, Op. 68 No. 1), first section. Notes and the printed
+// fingering (5 on E and G, 1-2-3-1 in bar 4; left hand 5 on C, 3 on E) from the Mutopia Project
+// engraving of the Peters edition. Both hands are in the treble clef in the original.
+const SCHUMANN_RH = 'E5@5/q D5 C5 B4 | A4/e C5 B4 D5 C5/q G4 | G5@5/q F5 E5 C5 | B4@1/q F#4@2+A4@3 G4@1 r';
+const SCHUMANN_LH = 'C4@5/e G4 F4 G4 E4 G4 C4 E4 | F4 D4 G4 F4 E4 F4 E4 D4 | E4@3 G4 D4 G4 C4 G4 E4 G4 | D4 G4 C4 D4 B3 D4 G3/q';
+
 const SCARB = bars(
   'D4/h D4/q', 'A4/h A4/q', 'E4/q. F4/e E4/q', 'D4/h.', 'r/q A4 C5', 'D5/h C5/q', 'A4/q B4 G4', 'A4/h.',
   'r/h D5/q', 'D5/h D5/q', 'C5/h A4/q', 'A4/q G4 F4', 'E4/h C4/q', 'D4/h A4/q', 'G4/h F4/q', 'E4/q D4 C4', 'D4/h.',
@@ -270,21 +276,21 @@ const dm = 'D3+A3/h.', cM = 'C3+G3/h.', fM = 'F3+C4/h.', gM = 'G3+D4/h.';
 const TRACKS = {
   classical: [
     {
-      id: 'cl-ode-r', lv: 1, bpm: 96, t: 'Legato melody: Ode to Joy',
-      src: 'Beethoven, public domain',
-      rh: bars(ODE_A1, ODE_A2),
-      focus: 'Legato, connecting notes smoothly, is a core classical touch.',
+      id: 'cl-melodie-r', lv: 1, bpm: 60, t: 'Singing melody: Schumann, "Melody"',
+      src: 'Schumann, Album for the Young Op. 68 No. 1, public domain. Notes and fingering from the Peters edition via the Mutopia Project',
+      rh: SCHUMANN_RH,
+      focus: 'Legato, connecting notes smoothly, is a core classical touch. Schumann wrote this as the first piece of his Album for the Young.',
       gain: 'Develops a smooth, singing tone that helps in slow music of any style.',
-      tip: 'Lift each finger only as the next one goes down, so no gap and no overlap.',
+      tip: 'Lift each finger only as the next one goes down, so no gap and no overlap. Play the four bars as one long breath, softly.',
     },
     {
-      id: 'cl-ode-bass', lv: 1, bpm: 88, t: 'Ode to Joy with a bass line',
-      src: 'Beethoven, public domain',
-      rh: bars(ODE_A1, ODE_A2),
-      lh: 'C3/w | G3/w | C3/w | G3/h G3 | C3/w | G3/w | C3/w | G3/h C3',
-      focus: 'Independent hands: a moving melody against slow bass notes.',
-      gain: 'Trains one hand to hold still while the other moves, an early step towards independent hands.',
-      tip: 'Hold each bass note for the whole bar while the right hand keeps moving.',
+      id: 'cl-melodie', lv: 2, bpm: 56, t: 'Schumann, "Melody", both hands',
+      src: 'Schumann, Album for the Young Op. 68 No. 1, public domain. Notes and fingering from the Peters edition via the Mutopia Project',
+      rh: SCHUMANN_RH,
+      lh: SCHUMANN_LH,
+      focus: 'A singing melody over a gently moving left hand, the texture of much Romantic piano music.',
+      gain: 'Trains the hands to do different things at once: a slow, sung line over an even, flowing accompaniment.',
+      tip: 'Learn the left hand alone until it flows by itself, very quietly. Then let the melody sing above it. Both hands stay in the treble clef here.',
     },
     {
       id: 'cl-alberti', lv: 2, bpm: 72, t: 'Alberti bass',
@@ -1149,8 +1155,8 @@ const STAGE_INFO = {
   'fd-melody-chords': { goal: 'The tune is clearly louder than the chords, and the chords change without a gap.' },
   'fd-eighths': { perf: 100 },
 
-  'cl-ode-r': { goal: 'Every note joins the next with no gaps or bumps, and each phrase rises and falls like a singer would shape it.' },
-  'cl-ode-bass': { goal: 'The melody sings over quiet bass notes that last their full length.' },
+  'cl-melodie-r': { goal: 'Every note joins the next with no gaps or bumps, and the four bars rise and fall like one long sung phrase.' },
+  'cl-melodie': { goal: 'The melody sings clearly above a quiet, even left hand, and the left hand flows without bumps where it changes direction.' },
   'cl-alberti': { perf: 112 },
   'cl-run': { perf: 116 },
   'cl-melody-alberti': { perf: 108 },

@@ -9,7 +9,7 @@ const key = (name) => {
   return `${m[1].toLowerCase()}${m[2] || ''}/${m[3]}`;
 };
 
-function makeNotes(bar, clef, fingers) {
+function makeNotes(bar, clef, fingers, hand) {
   const F = VF();
   return bar.map((tok) => {
     const duration = DUR[tok.dur] + (tok.dots ? 'd' : '') + (tok.rest ? 'r' : '');
@@ -18,7 +18,7 @@ function makeNotes(bar, clef, fingers) {
     if (tok.dots) F.Dot.buildAndAttach([note], { all: true });
     if (fingers && !tok.rest && tok.fingers) {
       // Right hand above the staff, left hand below; for chords the top note's finger is on top.
-      const top = clef === 'treble';
+      const top = hand === 'R';
       const order = tok.notes.map((n, i) => i).sort((a, b) => (top ? 1 : -1) * (noteToMidi(tok.notes[a]) - noteToMidi(tok.notes[b])));
       for (const i of order) {
         const a = new F.Annotation(String(tok.fingers[i]))
@@ -40,8 +40,11 @@ export function renderSheet(host, item, hands = 'B', fingers = false) {
   const showR = !!p.rh && hands !== 'L';
   const showL = !!p.lh && hands !== 'R';
   const voices = [];
-  if (showR || (!showL && p.rh)) voices.push({ bars: p.rh, clef: 'treble' });
-  if (showL || (!showR && p.lh && !voices.length)) voices.push({ bars: p.lh, clef: 'bass' });
+  // The left hand reads in the bass clef, unless it plays mostly around and above middle C.
+  const lhMidis = p.events.filter((e) => e.hand === 'L').map((e) => e.midi);
+  const lhClef = lhMidis.length && lhMidis.reduce((a, m) => a + m, 0) / lhMidis.length >= 60 ? 'treble' : 'bass';
+  if (showR || (!showL && p.rh)) voices.push({ bars: p.rh, clef: 'treble', hand: 'R' });
+  if (showL || (!showR && p.lh && !voices.length)) voices.push({ bars: p.lh, clef: lhClef, hand: 'L' });
   const two = voices.length === 2;
   const keySig = item.key || 'C';
   const height = (two ? 250 : 150) + (fingers ? 64 : 0);
@@ -81,7 +84,7 @@ export function renderSheet(host, item, hands = 'B', fingers = false) {
     }
 
     const built = voices.map((v) => {
-      const notes = makeNotes(v.bars[b], v.clef, fingers);
+      const notes = makeNotes(v.bars[b], v.clef, fingers, v.hand);
       const voice = new F.Voice({ num_beats: p.ts[0], beat_value: p.ts[1] }).setStrict(false);
       voice.addTickables(notes);
       F.Accidental.applyAccidentals([voice], keySig);
