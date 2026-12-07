@@ -51,7 +51,7 @@ function stepCost(xa, fa, xb, fb) {
   const lo = Math.min(fa, fb);
   const hi = Math.max(fa, fb);
   // The same finger on a new note: fine for a leap (the hand moves), clumsy for a step.
-  if (fa === fb) return (ad >= 7 ? 3.5 : 6) + 0.15 * ad;
+  if (fa === fb) return 6 + 0.15 * ad;
   if ((fb > fa) === (d > 0)) {
     // Natural direction: higher finger, higher note. Beyond the stretch, the hand moves.
     if (ad <= MAX_SPAN[lo * 10 + hi]) return Math.abs(ad - (hi - lo)) * 0.6;

@@ -235,7 +235,9 @@ const OOM_F = 'F2/q F3+A3 C3 F3+A3';
 const OOM_G7 = 'G2/q F3+B3 D3 F3+B3';
 const POP_ROOTS = ['C3', 'G2', 'A2', 'F2'];
 const BROKEN = '1@5/e 5@2 8@1 5@2 1@5 5@2 8@1 5@2';
-const BOSSA_BASS = '1@5/q. 5@1/e 5@1/q. 1@5/e';
+// Fingering is left to the engine: 5-1-1 within the bar, and the last note with a finger that leads
+// to the next chord's root without a same-finger leap.
+const BOSSA_BASS = '1/q. 5/e 5/q. 1/e';
 const bossaBass = seq(['D3', 'G2', 'C3', 'C3'], BOSSA_BASS);
 const bossaA = (c) => `${c}/q r/e ${c}/e r/q ${c}/q`;
 const bossaB = (c) => `r/e ${c}/e r/q ${c}/q r/q`;

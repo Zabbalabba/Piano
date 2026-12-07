@@ -132,3 +132,22 @@ test('no crossed fingers: a higher finger never plays a lower note within a beat
   }
   assert.deepEqual(bad, []);
 });
+
+test('no fast same-finger leaps: after a short note, the same finger never jumps to another note', () => {
+  const bad = [];
+  for (const item of ALL_ITEMS) {
+    const p = parseExercise(item);
+    for (const voice of [p.rh, p.lh]) {
+      let prev = null;
+      for (const bar of voice || []) {
+        for (const t of bar) {
+          if (t.rest) { prev = null; continue; }
+          if (t.notes.length === 1 && prev && prev.f === t.fingers[0] && prev.n !== t.notes[0] && prev.beats <= 0.5
+            && Math.abs(noteToMidi(prev.n) - noteToMidi(t.notes[0])) >= 3) bad.push(`${item.id}: ${prev.n} to ${t.notes[0]} with ${prev.f}`);
+          prev = t.notes.length === 1 ? { n: t.notes[0], f: t.fingers[0], beats: t.beats } : null;
+        }
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+});
