@@ -1289,6 +1289,21 @@ const offStaff = (midis, hand) => {
   return midis.reduce((a, m) => a + Math.max(0, lo - m, m - hi), 0);
 };
 
+// Close intervals (a third or less) low in the bass sound muddy on a piano. Counts how far below C3
+// such intervals in chords would sit after shifting by d semitones.
+function muddiness(str, d) {
+  let m = 0;
+  for (const tok of str.split(/\s+/)) {
+    const names = noteNames(tok);
+    if (names.length < 2) continue;
+    const midis = names.map((n) => noteToMidi(n) + d).sort((a, b) => a - b);
+    for (let i = 1; i < midis.length; i++) {
+      if (midis[i] - midis[i - 1] <= 4 && midis[i - 1] < 48) m += 2 * (48 - midis[i - 1]);
+    }
+  }
+  return m;
+}
+
 function keyVersions(item) {
   const plan = KEY_PLAN[item.track];
   if (!plan) return [];
@@ -1300,7 +1315,7 @@ function keyVersions(item) {
       if (!str) return str;
       const notes = noteNames(str).map(noteToMidi);
       const fits = ([d]) => notes.every((m) => m + d >= 36 && m + d <= 96);
-      const score = ([d]) => offStaff(notes.map((m) => m + d), hand) + 0.1 * Math.abs(d);
+      const score = ([d]) => offStaff(notes.map((m) => m + d), hand) + 0.1 * Math.abs(d) + muddiness(str, d);
       const [d, st] = options.filter(fits).sort((x, y) => score(x) - score(y))[0] || options[0];
       let out = shiftVoice(str, st, d);
       // A written fingering that would put the thumb on a black key is left to the fingering engine.

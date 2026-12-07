@@ -17,7 +17,7 @@ const isBlack = (midi) => [1, 3, 6, 8, 10].includes(((midi % 12) + 12) % 12);
 const MAX_SPAN = { 12: 3.5, 13: 4.5, 14: 5.5, 15: 7.5, 23: 2.5, 24: 3.5, 25: 7, 34: 2, 35: 3.5, 45: 2.5 };
 
 // Fingers for a block chord, thumb side first.
-function chordShape(semis) {
+function chordShape(semis, hand = 'R') {
   const k = semis.length;
   const gaps = semis.slice(1).map((s, i) => Math.abs(s - semis[i]));
   const span = gaps.reduce((a, b) => a + b, 0);
@@ -25,7 +25,9 @@ function chordShape(semis) {
   if (k === 3) {
     const pinky = span >= 6 ? 5 : 4;
     let mid = 3;
-    if (gaps[0] <= 2 || gaps[1] >= 5) mid = 2;
+    // Left hand: a fourth or more between the thumb and the middle note takes 2 (e.g. F#-A-D as
+    // 5-2-1, one of the two fingerings taught for this shape, and the more comfortable one).
+    if (gaps[0] <= 2 || gaps[1] >= 5 || (hand === 'L' && gaps[0] >= 5)) mid = 2;
     else if (gaps[1] <= 2) mid = pinky === 5 ? 4 : 3;
     return [1, mid, pinky];
   }
@@ -36,7 +38,7 @@ function chordShape(semis) {
 function chordFingers(midis, hand) {
   // Order from the thumb side: lowest note first in the right hand, highest first in the left.
   const order = midis.map((m, i) => ({ m, i })).sort((a, b) => (hand === 'R' ? a.m - b.m : b.m - a.m));
-  const shape = chordShape(order.map((o) => o.m));
+  const shape = chordShape(order.map((o) => o.m), hand);
   const out = [];
   order.forEach((o, k) => { out[o.i] = shape[k]; });
   return out;
