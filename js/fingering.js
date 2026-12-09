@@ -44,6 +44,33 @@ function chordFingers(midis, hand) {
   return out;
 }
 
+// Ways to finger a chord. The standard shape for its intervals comes first and costs nothing
+// extra. The one alternative is 4 instead of the little finger on the outer note, at a small cost,
+// so the search can pick it when the chords around it make that more natural (the hand stays in
+// place, or the little finger stays off a black key; e.g. F#-A-D between two G chords as 4-3-1).
+const NON_STANDARD = 0.5;
+function chordOptions(midis, xs, hand) {
+  const standard = chordFingers(midis, hand);
+  const out = [{ xs, fs: standard, own: chordCost(midis, standard) }];
+  if (midis.length !== 3 || hand !== 'L') return out;
+  const order = xs.map((x, i) => ({ x, i })).sort((a, b) => a.x - b.x); // thumb side first
+  const [t, m, p] = order;
+  if (standard[p.i] !== 5 || standard[t.i] !== 1) return out;
+  // Only when the little finger would have to stretch a sixth or more onto a black key.
+  const span = Math.max(...midis) - Math.min(...midis);
+  if (!(isBlack(midis[p.i]) && span >= 8)) return out;
+  out[0].own += 0.6;
+  for (const mid of [2, 3]) {
+    if (m.x - t.x > MAX_SPAN[10 + mid] || p.x - m.x > MAX_SPAN[mid * 10 + 4]) continue;
+    const fs = [];
+    fs[t.i] = 1; fs[m.i] = mid; fs[p.i] = 4;
+    const shape = Math.abs(m.x - t.x - (mid - 1)) * 0.35 + Math.abs(p.x - m.x - (4 - mid)) * 0.35;
+    out.push({ xs, fs, own: chordCost(midis, fs) + shape + NON_STANDARD });
+  }
+  return out;
+}
+const chordCost = (midis, fs) => midis.reduce((a, m, i) => a + noteCost(m, fs[i], false, true), 0);
+
 function stepCost(xa, fa, xb, fb) {
   const d = xb - xa;
   if (d === 0) return fa === fb ? 0 : 1;
@@ -71,7 +98,7 @@ function stepCost(xa, fa, xb, fb) {
 function noteCost(midi, f, short, inChord = false) {
   let c = f === 4 ? 0.1 : 0;
   if (isBlack(midi) && f === 1) c += inChord ? 0.8 : short ? 3.5 : 3;
-  if (isBlack(midi) && f === 5) c += inChord ? 0.4 : 1;
+  if (isBlack(midi) && f === 5) c += inChord ? 0.8 : 1;
   return c;
 }
 
@@ -112,8 +139,11 @@ export function assignFingers(bars, hand) {
       const fixed = tok.fixed[0];
       return (fixed ? [fixed] : [1, 2, 3, 4, 5]).map((f) => ({ xs, fs: [f], own: noteCost(midis[0], f, tok.beats < 1) }));
     }
-    const fs = tok.fixed.every(Boolean) ? tok.fixed : chordFingers(midis, hand).map((f, i) => tok.fixed[i] || f);
-    return [{ xs, fs, own: midis.reduce((a, m, i) => a + noteCost(m, fs[i], false, true), 0) }];
+    if (tok.fixed.some(Boolean)) {
+      const fs = tok.fixed.every(Boolean) ? tok.fixed : chordFingers(midis, hand).map((f, i) => tok.fixed[i] || f);
+      return [{ xs, fs, own: midis.reduce((a, m, i) => a + noteCost(m, fs[i], false, true), 0) }];
+    }
+    return chordOptions(midis, xs, hand);
   });
   if (!toks.length) return;
   // Shortest path through the options.
