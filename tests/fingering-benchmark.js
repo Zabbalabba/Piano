@@ -47,7 +47,8 @@ export const CASES = [
   { name: 'C triad, 1st inversion, RH', type: 'chord', hand: 'R', voice: 'E4+G4+C5/w', ref: ['1+2+5'] },
   { name: 'C triad, 2nd inversion, RH', type: 'chord', hand: 'R', voice: 'G4+C5+E5/w', ref: ['1+3+5'] },
   { name: 'C triad, root position, LH', type: 'chord', hand: 'L', voice: 'C3+E3+G3/w', ref: ['5+3+1'] },
-  { name: 'C triad, 1st inversion, LH', type: 'chord', hand: 'L', voice: 'E3+G3+C4/w', ref: ['5+3+1', '5+2+1'] },
+  // Deliberate deviation: the textbook 5-3-1 / 5-2-1 felt cramped to the app's user, who chose 4-3-1.
+  { name: 'C triad, 1st inversion, LH', type: 'chord', hand: 'L', voice: 'E3+G3+C4/w', ref: ['5+3+1', '5+2+1'], chosen: '4+3+1' },
   { name: 'C triad, 2nd inversion, LH', type: 'chord', hand: 'L', voice: 'G2+C3+E3/w', ref: ['5+2+1', '5+3+1'] },
   { name: 'Root and fifth (power chord), LH', type: 'chord', hand: 'L', voice: 'C3+G3/w', ref: ['5+1'] },
   // ---- arpeggios (sources: Baylor Piano Basics for RH, Skoove for LH)
@@ -70,6 +71,10 @@ export function engineFingers(c) {
 
 export function score(c) {
   const got = engineFingers(c);
+  if (c.chosen && got.join(' ') === c.chosen) {
+    const n = c.chosen.split(' ').length;
+    return { right: n, total: n, ref: `${c.chosen} (chosen; sources: ${c.ref.join(' or ')})`, got: got.join(' '), exact: true };
+  }
   let best = null;
   for (const ref of c.ref) {
     const r = ref.split(' ');

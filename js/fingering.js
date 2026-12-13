@@ -25,9 +25,11 @@ function chordShape(semis, hand = 'R') {
   if (k === 3) {
     const pinky = span >= 6 ? 5 : 4;
     let mid = 3;
-    // Left hand: a fourth or more between the thumb and the middle note takes 2 (e.g. F#-A-D as
-    // 5-2-1, one of the two fingerings taught for this shape, and the more comfortable one).
-    if (gaps[0] <= 2 || gaps[1] >= 5 || (hand === 'L' && gaps[0] >= 5)) mid = 2;
+    // Left hand, a third at the bottom and a fourth or more at the top (e.g. E-G-C, F#-A-D): 4-3-1.
+    // Textbooks give 5-3-1 or 5-2-1, but 5-2 squeezes the hand across the small gap and 3-1 or 2-1
+    // across the big one; 4-3-1 spaces the fingers like the notes. Chosen by the app's user.
+    if (hand === 'L' && gaps[0] >= 5 && gaps[1] <= 4) return [1, 3, 4];
+    if (gaps[0] <= 2 || gaps[1] >= 5) mid = 2;
     else if (gaps[1] <= 2) mid = pinky === 5 ? 4 : 3;
     return [1, mid, pinky];
   }
@@ -44,32 +46,6 @@ function chordFingers(midis, hand) {
   return out;
 }
 
-// Ways to finger a chord. The standard shape for its intervals comes first and costs nothing
-// extra. The one alternative is 4 instead of the little finger on the outer note, at a small cost,
-// so the search can pick it when the chords around it make that more natural (the hand stays in
-// place, or the little finger stays off a black key; e.g. F#-A-D between two G chords as 4-3-1).
-const NON_STANDARD = 0.5;
-function chordOptions(midis, xs, hand) {
-  const standard = chordFingers(midis, hand);
-  const out = [{ xs, fs: standard, own: chordCost(midis, standard) }];
-  if (midis.length !== 3 || hand !== 'L') return out;
-  const order = xs.map((x, i) => ({ x, i })).sort((a, b) => a.x - b.x); // thumb side first
-  const [t, m, p] = order;
-  if (standard[p.i] !== 5 || standard[t.i] !== 1) return out;
-  // Only when the little finger would have to stretch a sixth or more onto a black key.
-  const span = Math.max(...midis) - Math.min(...midis);
-  if (!(isBlack(midis[p.i]) && span >= 8)) return out;
-  out[0].own += 0.6;
-  for (const mid of [2, 3]) {
-    if (m.x - t.x > MAX_SPAN[10 + mid] || p.x - m.x > MAX_SPAN[mid * 10 + 4]) continue;
-    const fs = [];
-    fs[t.i] = 1; fs[m.i] = mid; fs[p.i] = 4;
-    const shape = Math.abs(m.x - t.x - (mid - 1)) * 0.35 + Math.abs(p.x - m.x - (4 - mid)) * 0.35;
-    out.push({ xs, fs, own: chordCost(midis, fs) + shape + NON_STANDARD });
-  }
-  return out;
-}
-const chordCost = (midis, fs) => midis.reduce((a, m, i) => a + noteCost(m, fs[i], false, true), 0);
 
 function stepCost(xa, fa, xb, fb) {
   const d = xb - xa;
@@ -143,7 +119,8 @@ export function assignFingers(bars, hand) {
       const fs = tok.fixed.every(Boolean) ? tok.fixed : chordFingers(midis, hand).map((f, i) => tok.fixed[i] || f);
       return [{ xs, fs, own: midis.reduce((a, m, i) => a + noteCost(m, fs[i], false, true), 0) }];
     }
-    return chordOptions(midis, xs, hand);
+    const fs = chordFingers(midis, hand);
+    return [{ xs, fs, own: midis.reduce((a, m, i) => a + noteCost(m, fs[i], false, true), 0) }];
   });
   if (!toks.length) return;
   // Shortest path through the options.
