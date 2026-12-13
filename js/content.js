@@ -53,7 +53,7 @@ function scaleItem(id, name, root, mode, lv, bpm, hands, tip, gain) {
   const r = scaleLine(root + '4', mode, 'R');
   const l = scaleLine(root + '3', mode, 'L');
   return {
-    id, lv, bpm,
+    id, lv, bpm, family: 'scale',
     t: `${name} scale, ${hands === 'R' ? 'right hand' : hands === 'L' ? 'left hand' : 'hands together'}`,
     key: mode === 'major' ? root : undefined,
     rh: hands !== 'L' ? r : '',
@@ -98,7 +98,7 @@ const TECHNIQUE = [
   scaleItem('tq-c-r', 'C major', 'C', 'major', 1, 84, 'R'),
   scaleItem('tq-c-l', 'C major', 'C', 'major', 1, 84, 'L'),
   {
-    id: 'tq-c-contrary', lv: 1, bpm: 72, t: 'C major scale, contrary motion',
+    id: 'tq-c-contrary', family: 'scale', lv: 1, bpm: 72, t: 'C major scale, contrary motion',
     rh: scaleLine('C4', 'major'),
     lh: 'C4@1/q B3@2 A3@3 G3@1 | F3@2 E3@3 D3@4 C3@5 | C3@5 D3@4 E3@3 F3@2 | G3@1 A3@3 B3@2 C4@1',
     focus: 'Both hands use the same fingers at the same time, an easy way into hands-together scales.',
@@ -114,7 +114,7 @@ const TECHNIQUE = [
     tip: 'Root position 1-3-5, first inversion 1-2-5, second inversion 1-3-5. Move the whole hand as one shape.',
   },
   {
-    id: 'tq-cadence-c', lv: 2, bpm: 66, t: 'C–F–G–C chord changes',
+    id: 'tq-cadence-c', family: 'cadence', lv: 2, bpm: 66, t: 'C–F–G–C chord changes',
     rh: 'C4+E4+G4/h C4+F4+A4 | B3+D4+G4/h C4+E4+G4 | C4+E4+G4/h C4+F4+A4 | B3+D4+G4/h C4+E4+G4',
     lh: 'C3/h F2 | G2/h C3 | C3/h F2 | G2/h C3',
     focus: 'Three chords found in a great many songs, voiced so the hand barely moves.',
@@ -134,7 +134,7 @@ const TECHNIQUE = [
   scaleItem('tq-am-ht', 'A harmonic minor', 'A', 'harmonic', 2, 72, 'HT', 'One black key: G sharp. Same fingering as C major. Listen for the wide step between F and G sharp.', 'Gets your ear and hands used to minor keys.'),
   scaleItem('tq-d-ht', 'D major', 'D', 'major', 3, 80, 'HT', 'Two black keys: F sharp and C sharp. Same fingering as C major.', 'Gets you comfortable with black keys inside a scale, so keys other than C stop feeling foreign.'),
   {
-    id: 'tq-c-eighths', lv: 3, bpm: 72, t: 'C major scale in eighth notes',
+    id: 'tq-c-eighths', family: 'scale', lv: 3, bpm: 72, t: 'C major scale in eighth notes',
     rh: inBars(scaleUpDown('C4', 'major', 'R'), 8, 'e'),
     lh: inBars(scaleUpDown('C3', 'major', 'L'), 8, 'e'),
     focus: 'Same scale, twice the speed per beat. Evenness matters more than tempo.',
@@ -142,7 +142,7 @@ const TECHNIQUE = [
     tip: 'Every note the same length and loudness. If the thumb note sticks out, slow down.',
   },
   {
-    id: 'tq-chromatic', lv: 3, bpm: 72, t: 'Chromatic scale, right hand',
+    id: 'tq-chromatic', family: 'scale', lv: 3, bpm: 72, t: 'Chromatic scale, right hand',
     rh: 'C4@1/e C#4@3 D4@1 D#4@3 E4@1 F4@2 F#4@3 G4@1 | G#4@3 A4@1 A#4@3 B4@1 C5@2 B4@1 A#4@3 A4@1 | G#4@3 G4@1 F#4@3 F4@2 E4@1 D#4@3 D4@1 C#4@3 | C4@1/w',
     focus: 'Every key in order. Trains compact, precise finger movement.',
     gain: 'Builds precise movement close to the keys, and confidence on the black keys.',
@@ -150,7 +150,7 @@ const TECHNIQUE = [
   },
   scaleItem('tq-em-ht', 'E natural minor', 'E', 'minor', 3, 80, 'HT', 'One black key: F sharp. Same fingering as C major.', 'Gets your ear and hands used to minor keys.'),
   {
-    id: 'tq-cadence-g', lv: 3, bpm: 72, t: 'G–C–D–G chord changes',
+    id: 'tq-cadence-g', family: 'cadence', lv: 3, bpm: 72, t: 'G–C–D–G chord changes',
     key: 'G',
     rh: 'B3+D4+G4/h C4+E4+G4 | A3+D4+F#4/h B3+D4+G4 | B3+D4+G4/h C4+E4+G4 | A3+D4+F#4/h B3+D4+G4',
     lh: 'G2/h C3 | D3/h G2 | G2/h C3 | D3/h G2',

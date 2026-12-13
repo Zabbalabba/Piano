@@ -126,12 +126,18 @@ function dueReviews(state, now, exclude) {
     .map(([id]) => ITEM_BY_ID[id]);
 }
 
-function oldestMastered(state, exclude) {
+function oldestMastered(state, exclude, ok = () => true) {
   const list = Object.entries(state.items)
-    .filter(([id, p]) => p.st === 'mastered' && !exclude.has(id) && ITEM_BY_ID[id])
+    .filter(([id, p]) => p.st === 'mastered' && !exclude.has(id) && ITEM_BY_ID[id] && ok(ITEM_BY_ID[id]))
     .sort((a, b) => (a[1].last || 0) - (b[1].last || 0));
   return list.length ? ITEM_BY_ID[list[0][0]] : null;
 }
+
+// Exercises that train the same thing: all scales, all chord-change drills, an exercise and its
+// versions in other keys. A session holds at most one of each, where it can.
+export const familyOf = (item) => item.family || item.base || item.id;
+// A review that matches the rest of the session waits at most this long past its due date.
+export const REVIEW_WAIT_MAX = 7 * DAY;
 
 // A warm-up played Solid at 150% or more of its target on its first day makes way for the next
 // one: it is clearly not new to you. It comes back as the warm-up a couple of days later, where
@@ -217,17 +223,24 @@ export function buildSession(state, minutes, now = Date.now()) {
   } else {
     add('warmup', pickWarmup(state, now));
     let focusCount = roles.filter((r) => r === 'focus').length;
-    let review = null;
-    const due = dueReviews(state, now, used);
-    if (roles.includes('review')) {
-      review = due[0] || oldestMastered(state, used);
-    } else if (due.length && (focusCount > 1 || state.sessions % 2 === 1)) {
-      review = due[0];
-      focusCount -= 1;
+    const full = roles.includes('review');
+    let due = dueReviews(state, now, used);
+    const reviewSlot = full || (due.length && (focusCount > 1 || state.sessions % 2 === 1));
+    if (reviewSlot && !full) focusCount -= 1;
+    pickFocus(state, focusCount, used).forEach((it) => add('focus', it));
+    if (reviewSlot) {
+      // The review keeps something different fresh: not a second scale next to a scale warm-up,
+      // nor the same exercise in another key. One that matches waits for another session, unless
+      // it is long overdue or nothing else can take its place.
+      due = dueReviews(state, now, used);
+      const taken = new Set(slots.map((s) => familyOf(s.item)));
+      const ok = (it) => !taken.has(familyOf(it));
+      let review = due.find(ok) || (full ? oldestMastered(state, used, ok) : null);
+      if (!review && due.length && now - state.items[due[0].id].due >= REVIEW_WAIT_MAX) review = due[0];
+      if (!review && !full) pickFocus(state, 1, used).forEach((it) => add('focus', it));
+      if (!review && slots.length < roles.length) review = due[0] || (full ? oldestMastered(state, used) : null);
+      add('review', review);
     }
-    if (review) used.add(review.id);
-    pickFocus(state, focusCount, used).forEach((it) => slots.push({ role: 'focus', item: it }));
-    if (review) slots.push({ role: 'review', item: review });
   }
 
   slots = allocate(slots, minutes);

@@ -5,7 +5,7 @@ import {
   lengthBounds, stats, weekStart, DAY, nextPiece, startTempo, FAST_FACTOR,
   knowsExercise, suggestLevelUp, speedCheckStep, setAside, easierThan, targetOf, maxTarget,
   stageTempos, stageOf, stageGoal, migrateProgress, trackProgress,
-  remaining, versionsShown,
+  remaining, versionsShown, familyOf, REVIEW_WAIT_MAX,
 } from '../js/planner.js';
 import { TRACK_ITEMS, ITEM_BY_ID, KEY_VERSIONS } from '../js/content.js';
 
@@ -383,4 +383,40 @@ test('a warm-up at an ordinary tempo stays the warm-up until it is secure', () =
   const first = buildSession(s, 10, 0).slots[0].item;
   applyRating(s, first.id, 'solid', first.bpm, 0);
   assert.equal(buildSession(s, 10, DAY).slots[0].item.id, first.id);
+});
+
+test('a review does not repeat what the warm-up or a focus exercise already trains', () => {
+  const now = 100 * DAY;
+  const s = mk(15, 4, ['classical']);
+  s.sessions = 1;
+  for (const it of TRACK_ITEMS.technique) s.items[it.id] = { st: 'skipped', solid: 0, reps: 0 };
+  s.items['tq-d-ht'] = { st: 'learning', solid: 0, reps: 1, stage: 0 };
+  s.items['tq-g-ht'] = { st: 'mastered', solid: 0, reps: 4, stage: 2, due: now - 3 * DAY, last: 0 };
+  s.items['tq-inv-c'] = { st: 'mastered', solid: 0, reps: 4, stage: 2, due: now - DAY, last: 0 };
+  let plan = buildSession(s, 15, now);
+  assert.equal(plan.slots[0].item.id, 'tq-d-ht');
+  assert.equal(plan.slots.find((x) => x.role === 'review').item.id, 'tq-inv-c');
+  // Only the matching scale is due: it waits and the slot goes to another focus exercise...
+  s.items['tq-inv-c'] = { st: 'skipped', solid: 0, reps: 0 };
+  plan = buildSession(s, 15, now);
+  assert.ok(!plan.slots.some((x) => x.role === 'review'));
+  assert.equal(plan.slots.length, 3);
+  // ...unless it is long overdue.
+  s.items['tq-g-ht'].due = now - REVIEW_WAIT_MAX;
+  plan = buildSession(s, 15, now);
+  assert.equal(plan.slots.find((x) => x.role === 'review').item.id, 'tq-g-ht');
+});
+
+test('a review is not the same exercise as a focus exercise in another key', () => {
+  const now = 100 * DAY;
+  const s = mk(20, 4, ['classical']);
+  const v = KEY_VERSIONS['fd-melody-chords'][0];
+  for (const it of TRACK_ITEMS.foundations) s.items[it.id] = { st: 'skipped', solid: 0, reps: 0 };
+  s.items['fd-melody-chords'] = { st: 'mastered', solid: 0, reps: 4, stage: 1, due: now - 3 * DAY, masteredAt: 0, last: 0 };
+  s.items['tq-inv-c'] = { st: 'mastered', solid: 0, reps: 4, stage: 2, due: now - DAY, last: 0 };
+  s.sessions = 5;
+  const plan = buildSession(s, 20, now);
+  assert.ok(ids(plan).includes(v.id));
+  assert.equal(plan.slots.find((x) => x.role === 'review').item.id, 'tq-inv-c');
+  assert.equal(familyOf(ITEM_BY_ID['tq-c-ht']), familyOf(ITEM_BY_ID['tq-f-r']));
 });
