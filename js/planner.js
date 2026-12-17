@@ -64,13 +64,15 @@ export function versionsShown(state, baseId) {
   return (KEY_VERSIONS[baseId] || []).filter((v) => state.items[v.id] || prog(state, before(v)).st === 'mastered');
 }
 
-// Exercises still to learn in a track, in order: new exercises first, then versions in new keys.
-// One set aside as "too hard for now", or a key version that has just opened, waits a couple of
-// sessions, unless nothing else is left.
+// Exercises still to learn in a track, in order: ones you have already started, then new
+// exercises, then versions in new keys. One set aside as "too hard for now", or a key version that
+// has just opened, waits a couple of sessions, unless nothing else is left.
 export function remaining(state, track) {
   const originals = TRACK_ITEMS[track].filter((x) => !isDone(state, x.id));
   const versions = openVersions(state, track).filter(({ v }) => !isDone(state, v.id));
-  const left = [...originals, ...versions.map(({ v }) => v)];
+  const all = [...originals, ...versions.map(({ v }) => v)];
+  const started = (x) => prog(state, x.id).reps > 0;
+  const left = [...all.filter(started), ...all.filter((x) => !started(x))];
   const waiting = new Set(versions.filter(({ since }) => state.sessions < since + KEY_WAIT_SESSIONS).map(({ v }) => v.id));
   const ready = left.filter((x) => !(prog(state, x.id).later > state.sessions) && !waiting.has(x.id));
   return ready.length ? ready : left;
@@ -192,8 +194,13 @@ function unmasteredPieces(state) {
     .sort((a, b) => a.lv - b.lv);
 }
 
+// The piece to play: the one you started most recently stays until it is done, so occasional
+// practice adds up on one piece. Otherwise one of the easiest pieces left.
 export function nextPiece(state) {
   const list = unmasteredPieces(state);
+  const begun = list.filter((p) => prog(state, p.id).reps > 0)
+    .sort((a, b) => (prog(state, b.id).last || 0) - (prog(state, a.id).last || 0));
+  if (begun.length) return begun[0];
   if (!list.length) {
     const all = state.profile.genres.flatMap((g) => PIECE_ITEMS[g]);
     return all.length ? all[state.sessions % all.length] : null;
@@ -243,9 +250,22 @@ export function buildSession(state, minutes, now = Date.now()) {
     }
   }
 
-  slots = allocate(slots, minutes);
-  return { slots, minutes, target: state.settings.minutes };
+  // A session at least a few minutes longer than your usual adds a piece at the end, with the extra
+  // time. The exercises keep their usual length.
+  const target = state.settings.minutes;
+  const extra = minutes - target;
+  const piece = extra >= PIECE_EXTRA && (state.settings.modules || {}).pieces !== false ? nextPiece(state) : null;
+  if (piece && !used.has(piece.id)) {
+    slots = allocate(slots, target);
+    slots.push({ role: 'piece', item: piece, minutes: extra });
+  } else {
+    slots = allocate(slots, minutes);
+  }
+  return { slots, minutes, target };
 }
+
+// How many minutes above your usual length bring a piece into the session.
+export const PIECE_EXTRA = 5;
 
 // Split the session length over the slots. A short session drops slots from the end
 // rather than squeezing an exercise below a useful length.
@@ -618,7 +638,7 @@ export function newState(now = Date.now()) {
     profile: { created: now, genres: [], level: { play: 1, read: 1, ear: 1 }, ready: false },
     settings: {
       minutes: 10, perWeek: 5, input: 'none', view: 'keys', theme: 'system', autoEvening: false,
-      modules: { ear: true, reading: true, pieces: true }, metronome: true, guide: true, fingers: true, quizCount: 10,
+      modules: { ear: true, reading: true, pieces: true }, reviewSheet: false, metronome: true, guide: true, fingers: true, quizCount: 10,
     },
     items: {},
     progressV: 2,

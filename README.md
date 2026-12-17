@@ -53,7 +53,12 @@ and installs to a phone's home screen.
 | 20 min and up | warm-up + 2–5 focus exercises + review |
 
 - The structure follows the target length in Settings. A longer or shorter session on the day
-  stretches or shrinks the same exercises; a much shorter one drops exercises from the end.
+  stretches or shrinks the same exercises; a much shorter one drops exercises from the end. Five
+  or more minutes above the target add a piece at the end with the extra time (the piece you
+  started stays until it is done).
+- Within a genre, exercises you have already started come before new ones.
+- A review never repeats what the warm-up or a focus exercise trains (a second scale, or the same
+  exercise in another key). Reviews can open as sheet music for reading practice (Settings).
 - With three or more practice days a week, focus exercises rotate between genres. With one or two,
   the same set repeats until mastered.
 - The weekly goal counts practice days, not sessions: a second session on the same day still counts

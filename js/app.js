@@ -4,7 +4,7 @@ import { GENRES, TRACK_ITEMS, PIECE_ITEMS, TRACK_INFO, ITEM_BY_ID, ASSESS_PASSAG
 import { parseExercise, noteToMidi } from './music.js';
 import {
   newState, buildSession, structureFor, lengthBounds, applyRating, completeSession, applyLevel,
-  startTempo, nextPiece, FAST_FACTOR, targetOf, versionsShown, stageGoal, stageTempos, isFeel, STAGES, migrateProgress, knowsExercise, suggestLevelUp, speedCheckStep, setAside, easierThan, sampleBars, stats, trackProgress, rotates, ROTATE_FROM, MODULES_FROM,
+  startTempo, nextPiece, FAST_FACTOR, PIECE_EXTRA, targetOf, versionsShown, stageGoal, stageTempos, isFeel, STAGES, migrateProgress, knowsExercise, suggestLevelUp, speedCheckStep, setAside, easierThan, sampleBars, stats, trackProgress, rotates, ROTATE_FROM, MODULES_FROM,
 } from './planner.js';
 import { unlock, playEvents, playNote, chime, audio, silence, loadPiano } from './audio.js';
 import { startInput, stopInput, inputMode, midiSupported, micSupported } from './input.js';
@@ -20,7 +20,7 @@ const KEY = 'piano.v1';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 const LEVELS = { 1: 'Beginner', 2: 'Advanced beginner', 3: 'Early intermediate' };
-const ROLE_NAMES = { warmup: 'Warm-up', focus: 'Focus', review: 'Review' };
+const ROLE_NAMES = { warmup: 'Warm-up', focus: 'Focus', review: 'Review', piece: 'Piece' };
 const MINUTE_CHOICES = [5, 10, 15, 20, 30, 45, 60];
 
 // ---------------------------------------------------------------- state
@@ -708,6 +708,13 @@ function recordExtra(type, minutes, quit) {
 }
 
 // The one decision before a session: how long today.
+function longerNote(plan, minutes, target) {
+  if (minutes <= target) return '';
+  if (plan.slots.some((x) => x.role === 'piece')) return '<p class="note">Longer today: your exercises as usual, then a piece with the extra time.</p>';
+  const more = S.settings.modules.pieces && nextPiece(S) ? ` With ${PIECE_EXTRA} or more extra minutes, a piece is added at the end.` : '';
+  return `<p class="note">Longer today: the same exercises, with more time on each.${more} For more exercises per session, raise the session length in Settings.</p>`;
+}
+
 function lengthPicker() {
   const target = S.settings.minutes;
   const { min, max } = lengthBounds(target);
@@ -727,7 +734,7 @@ function lengthPicker() {
       ${chips('set', quick, minutes, (v) => (v === target ? `${v} · usual` : v))}
       <section class="card">${planList(plan)}
         ${dropped > 0 ? `<p class="note">Shorter today, so ${dropped === 1 ? 'one exercise waits' : `${dropped} exercises wait`} until next time.</p>` : ''}
-        ${minutes > target ? '<p class="note">Longer today: the same exercises, with more time on each. For more exercises per session, raise the session length in Settings.</p>' : ''}
+        ${longerNote(plan, minutes, target)}
       </section>
       <div class="foot"><button class="btn primary big" data-act="begin">Begin</button></div>
     </main>`, {
@@ -768,6 +775,7 @@ function nextSlot() {
   runExercise({
     item: slot.item,
     minutes: slot.minutes,
+    role: slot.role,
     label: `${session.i + 1} / ${plan.slots.length} · ${ROLE_NAMES[slot.role]}`,
     onDone: (r) => {
       session.done.push(slot);
@@ -811,7 +819,7 @@ function summary() {
   const offer = S.settings.minutes >= MODULES_FROM && s.done.length > 0;
   const m = S.settings.modules;
   const piece = nextPiece(S);
-  const has = (t) => s.extras.includes(t);
+  const has = (t) => s.extras.includes(t) || (t === 'piece' && s.done.some((x) => x.role === 'piece'));
   const extra = (type, label, sub) => `<button class="tile ${has(type) ? 'done' : ''}" data-act="extra" data-v="${type}"><b>${label}</b><small>${has(type) ? 'Done' : sub}</small></button>`;
   const tiles = [
     m.ear ? extra('ear', 'Ear training', 'Choose how many') : '',
@@ -860,14 +868,16 @@ function summary() {
 
 // ---------------------------------------------------------------- exercise screen
 
-function runExercise({ item, minutes, label, onDone, onQuit, onSwap }) {
+function runExercise({ item, minutes, label, role, onDone, onQuit, onSwap }) {
   const started = Date.now();
   const listening = inputMode() !== 'none';
   let tempo = startTempo(S, item);
   let hands = 'B';
   let guide = inputMode() === 'mic' ? false : S.settings.guide;
   let metronome = S.settings.metronome;
-  let view = S.settings.view;
+  // Reviews can open as sheet music for reading practice; switching here then lasts for this one only.
+  const reviewView = role === 'review' && S.settings.reviewSheet;
+  let view = reviewView ? 'sheet' : S.settings.view;
   let fingers = S.settings.fingers;
   let last = null;
   let best = null;
@@ -1085,7 +1095,7 @@ function runExercise({ item, minutes, label, onDone, onQuit, onSwap }) {
       if (easier) toast(`Next up: "${easier.t}". This one comes back after a couple of sessions.`);
       finishRating();
     },
-    view: (el) => { view = el.dataset.v; S.settings.view = view; save(); player.setView(view); refresh(); },
+    view: (el) => { view = el.dataset.v; if (!reviewView) { S.settings.view = view; save(); } player.setView(view); refresh(); },
     hands: (el) => { hands = el.dataset.v; player.setHands(hands); refresh(); },
     guide: () => { if (demo) return; guide = !guide; if (inputMode() !== 'mic') { S.settings.guide = guide; save(); } player.setGuide(guide); last = best = null; refresh(); },
     click: () => { metronome = !metronome; S.settings.metronome = metronome; save(); player.setMetronome(metronome); refresh(); },
@@ -1238,9 +1248,13 @@ function settings() {
     <section class="card rows">
       ${sw('ear', 'Ear training', 'Offered at the end of a session')}
       ${sw('reading', 'Note reading', 'Offered at the end of a session')}
-      ${sw('pieces', 'Pieces', 'One piece from your genres')}
+      ${sw('pieces', 'Pieces', `One piece from your genres. Also added to the session when you pick ${PIECE_EXTRA} or more minutes above your usual length.`)}
     </section>
     ${s.minutes < MODULES_FROM ? `<p class="note">Extras are offered after sessions of ${MODULES_FROM} minutes or more. They are always available from the Home screen.</p>` : ''}
+    <h2>Reading</h2>
+    <section class="card rows">
+      <button class="row switch ${s.reviewSheet ? 'on' : ''}" data-act="reviewSheet"><span><b>Reviews as sheet music</b><small>Exercises you have mastered open as notes, for reading practice. Falling keys stay one tap away.</small></span><i></i></button>
+    </section>
     <h2>How the app follows you</h2>${inputOptions(s.input)}
     <h2>Genres</h2>${genreList(S.profile.genres)}
     <h2>Level</h2>
@@ -1261,6 +1275,7 @@ function settings() {
     sample: playSample,
     theme: keep((el) => { s.theme = el.dataset.v; applyTheme(); }),
     autoEvening: keep(() => { s.autoEvening = !s.autoEvening; applyTheme(); }),
+    reviewSheet: keep(() => { s.reviewSheet = !s.reviewSheet; }),
     min: keep((el) => { s.minutes = Number(el.dataset.v); }),
     week: keep((el) => { s.perWeek = Number(el.dataset.v); }),
     module: keep((el) => { s.modules[el.dataset.v] = !s.modules[el.dataset.v]; }),

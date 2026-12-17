@@ -46,12 +46,45 @@ test('minutes always add up to the chosen length', () => {
   }
 });
 
-test('a longer session stretches exercises instead of adding more', () => {
+test('a little longer stretches the exercises; five minutes or more longer adds a piece', () => {
   const s = mk(10, 5);
   const a = buildSession(s, 10);
-  const b = buildSession(s, 20);
+  const b = buildSession(s, 14);
   assert.deepEqual(ids(a), ids(b));
   assert.ok(b.slots[1].minutes > a.slots[1].minutes);
+  const c = buildSession(s, 15);
+  assert.deepEqual(ids(c).slice(0, -1), ids(a));
+  const last = c.slots[c.slots.length - 1];
+  assert.equal(last.role, 'piece');
+  assert.equal(last.item.kind, 'piece');
+  assert.equal(last.minutes, 5);
+  assert.deepEqual(c.slots.slice(0, -1).map((x) => x.minutes), a.slots.map((x) => x.minutes));
+  assert.equal(total(c), 15);
+  // With pieces switched off in Settings, the extra time stretches the exercises.
+  s.settings.modules.pieces = false;
+  assert.deepEqual(ids(buildSession(s, 20)), ids(a));
+});
+
+test('the piece you started stays until it is done', () => {
+  const s = mk(10, 5, ['classical', 'jazz', 'latin']);
+  const first = nextPiece(s);
+  s.sessions = 1;
+  const other = nextPiece(s);
+  assert.notEqual(first.id, other.id); // several easiest pieces take turns while none is started
+  s.items[other.id] = { st: 'learning', solid: 0, reps: 1, last: 5 };
+  for (let i = 0; i < 4; i++) { s.sessions = i; assert.equal(nextPiece(s).id, other.id); }
+  s.items[other.id].st = 'mastered';
+  assert.notEqual(nextPiece(s).id, other.id);
+});
+
+test('an exercise you have started comes before a new one in its genre', () => {
+  const s = mk(15, 4, ['classical']);
+  const [a, b, c] = TRACK_ITEMS.classical;
+  s.items[c.id] = { st: 'learning', solid: 0, reps: 2, last: 0 };
+  assert.deepEqual(remaining(s, 'classical').slice(0, 3).map((x) => x.id), [c.id, a.id, b.id]);
+  // One set aside as too hard still waits.
+  s.items[c.id].later = s.sessions + 2;
+  assert.equal(remaining(s, 'classical')[0].id, a.id);
 });
 
 test('a shorter session keeps the exercises when they still fit', () => {

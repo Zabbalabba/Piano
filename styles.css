@@ -107,7 +107,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .plan li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .plan li:last-child { border-bottom: 0; }
 .role { flex: none; width: 72px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-.role.focus { color: var(--accent); }
+.role.focus, .role.piece { color: var(--accent); }
 .what { flex: 1; min-width: 0; }
 .mins { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.9rem; }
 .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
