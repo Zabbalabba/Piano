@@ -178,3 +178,14 @@ export function parseExercise(ex) {
   cache.set(ex.id, parsed);
   return parsed;
 }
+
+// Whether the metronome clicks on beat b (counted from the start of the count-in bar).
+export function clicksOn(b, { barBeats, every, backbeat = false, inCount = false }) {
+  const near = (x, y) => Math.abs(x - y) < 1e-6;
+  if (backbeat) {
+    const beat = b % barBeats;
+    return inCount || near(beat, 1) || near(beat, 3);
+  }
+  const r = b % every;
+  return near(r, 0) || near(r, every);
+}

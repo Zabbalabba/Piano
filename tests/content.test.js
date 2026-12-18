@@ -151,3 +151,13 @@ test('no fast same-finger leaps: after a short note, the same finger never jumps
   }
   assert.deepEqual(bad, []);
 });
+
+test('metronome: every second beat when fast, on 2 and 4 for jazz', async () => {
+  const { clicksOn } = await import('../js/music.js');
+  const beats = (opts, from = 4, to = 12) => [...Array(to - from).keys()].map((i) => i + from).filter((b) => clicksOn(b, opts));
+  assert.deepEqual(beats({ barBeats: 4, every: 1 }), [4, 5, 6, 7, 8, 9, 10, 11]);
+  assert.deepEqual(beats({ barBeats: 4, every: 2 }), [4, 6, 8, 10], 'halved: on 1 and 3');
+  assert.deepEqual(beats({ barBeats: 4, every: 2, backbeat: true }), [5, 7, 9, 11], 'jazz: on 2 and 4');
+  assert.deepEqual(beats({ barBeats: 4, every: 2, backbeat: true, inCount: true }, 0, 4), [0, 1, 2, 3], 'count-in on every beat');
+  assert.deepEqual(beats({ barBeats: 3, every: 1.5 }, 0, 6).length, 2);
+});

@@ -337,7 +337,7 @@ export function speedCheckStep(results, current, count) {
 
 // ---- stages of mastery
 //
-// Every exercise has three stages, each reached with Solid ratings on two different days:
+// Every exercise has three stages, each reached with Solid ratings two times in a row, on different days:
 //   1 Secure       Solid at the target tempo. This is what "mastered" means.
 //   2 Fluent       speed exercises: Solid at about 25% above the target;
 //                  feel exercises: relaxed and steady through several repeats, eyes mostly off the screen.
@@ -345,7 +345,8 @@ export function speedCheckStep(results, current, count) {
 //                  170 notes a minute); feel exercises: Solid against a goal written for the exercise.
 // Exercises with a written goal (item.goal) are feel exercises; all others are speed exercises.
 // A Solid rating on a speed exercise counts towards every stage whose tempo it reaches, so playing
-// well above the target moves you on faster, but each stage still needs two different days.
+// well above the target moves you on faster, but each stage still needs two different days. A rating
+// that does not reach a stage (Okay, Hard, or Solid below its tempo) starts that stage's count again.
 export const STAGES = ['Learning', 'Secure', 'Fluent', 'In the style'];
 const NOTES_PER_MINUTE_CAP = 170;
 const DAYS_PER_STAGE = 2;
@@ -392,7 +393,7 @@ export function stageGoal(state, item) {
   const s = stageOf(state, item);
   const [t1, t2, t3] = stageTempos(item);
   const days = stageDays(state, item);
-  const twice = s < 3 ? ` Solid on two different days${days ? ` (${days} of 2 done)` : ''}.` : '';
+  const twice = s < 3 ? ` Solid two times in a row, on different days${days ? ` (${days} of 2 done)` : ''}.` : '';
   if (s === 0) return `Secure: play it Solid at ${t1} bpm.${twice}`;
   if (isFeel(item)) {
     if (s === 1) return `Fluent: relaxed and steady through several repeats, with your eyes mostly off the screen.${twice}`;
@@ -445,25 +446,35 @@ export function applyRating(state, id, rating, tempo, now = Date.now()) {
   p.hardRun = rating === 'hard' ? (p.hardRun || 0) + 1 : 0;
   const atTempo = tempo >= target * TEMPO_SLACK;
   const today = dayOf(now);
+  const working = Math.min(before + 1, 3);
+  const counts = new Set();
   const addDay = (s) => {
+    counts.add(s);
     const list = p.days[s] || [];
     if (!list.includes(today)) p.days[s] = [...list, today];
   };
 
-  const working = Math.min(before + 1, 3);
-  const daysBefore = (p.days[working] || []).length;
   if (rating === 'solid') {
     if (isFeel(item)) {
       if (before < 3 && tempo >= item.bpm * 0.9) addDay(before + 1);
     } else {
       for (let s = before + 1; s <= 3; s++) if (tempo >= tempos[s - 1] * TEMPO_SLACK) addDay(s);
     }
+  }
+  // The two days for a stage have to be two times in a row that you play the exercise: a rating
+  // that does not count for a stage (Okay, Hard, or Solid below its tempo) starts that stage's
+  // count again. Today stays if it already counted earlier today.
+  let restarted = false;
+  for (let s = before + 1; s <= 3; s++) {
+    if (counts.has(s) || !(p.days[s] || []).length) continue;
+    const kept = p.days[s].filter((d) => d === today);
+    if (s === working && kept.length < p.days[s].length) restarted = true;
+    p.days[s] = kept;
+  }
+  if (rating === 'solid') {
     let s = before;
     while (s < 3 && (p.days[s + 1] || []).length >= DAYS_PER_STAGE) s += 1;
     p.stage = s;
-  } else if (rating === 'hard') {
-    // A hard day: the days counted towards the stage you are working on start again.
-    if (before < 3) p.days[before + 1] = [];
   }
   const stage = p.stage || 0;
   const becameMastered = before === 0 && stage >= 1;
@@ -505,7 +516,9 @@ export function applyRating(state, id, rating, tempo, now = Date.now()) {
     becameMastered, fast, atTempo, target, nextTempo: p.bpm,
     stageUp: stage > before ? stage : 0, stage, daysToward: stageDays(state, item),
     // Whether this rating added today as a day towards the stage you were working on.
-    counted: before < 3 && (p.days[working] || []).length > daysBefore,
+    counted: before < 3 && counts.has(working),
+    // Whether earlier days towards that stage were lost because this rating did not count.
+    restarted,
     hardTwice: p.hardRun >= 2,
   };
 }
@@ -568,6 +581,19 @@ export function migrateProgress(state) {
     }
   }
   state.fastRun = 0;
+  return state;
+}
+
+// The two days for a stage now have to be two plays in a row. Where the last time you played an
+// exercise did not count towards a stage, the days collected before it no longer count.
+export function migrateConsecutive(state) {
+  for (const p of Object.values(state.items)) {
+    if (!p.days || !p.last || (p.stage || 0) >= 3) continue;
+    const last = dayOf(p.last);
+    for (let s = (p.stage || 0) + 1; s <= 3; s++) {
+      if ((p.days[s] || []).length && !p.days[s].includes(last)) p.days[s] = [];
+    }
+  }
   return state;
 }
 
@@ -645,7 +671,7 @@ export function newState(now = Date.now()) {
       modules: { ear: true, reading: true, pieces: true }, reviewSheet: false, metronome: true, guide: true, fingers: true, quizCount: 10,
     },
     items: {},
-    progressV: 2,
+    progressV: 3,
     rot: 0,
     pace: 0,
     fastRun: 0,

@@ -39,11 +39,12 @@ and installs to a phone's home screen.
   and after new exercises) in a new key that suits the genre, up to three keys each, e.g. jazz in F,
   B♭ and G. Notes, key signature and fingering are worked out by the app; each key version starts at
   85% of your tempo on the original. Scales have their own keys; pieces stay in theirs.
-- **Three stages of mastery**: Secure (Solid at the target on two different days), Fluent and In the
+- **Three stages of mastery**: Secure (Solid at the target two times in a row, on different days), Fluent and In the
   style. Speed exercises move through tempos (target, about 25% faster, and a tempo the music is often
   played at; scales up to about 170 notes a minute). Feel exercises move through goals (relaxed and
   steady, then a written goal for the style) and keep coming back every week or two to refine. Each
-  stage needs Solid on two different days. Levels only mark technique and foundation exercises as
+  stage needs Solid two times in a row, on different days: an Okay, a Hard, or a Solid below the
+  stage's tempo starts that stage's count again. Levels only mark technique and foundation exercises as
   known; genre exercises are never skipped.
 - **Skill check** at setup (note reading, ear, sight-reading passages and a speed check on real exercises), **ear training** and **note reading** as optional extras or on their own.
 - **Theory**: 12 short lessons (the keyboard, steps, rhythm, major scales, key signatures, intervals,
@@ -52,6 +53,8 @@ and installs to a phone's home screen.
   8 right marks the topic as done. A mixed review asks across the topics you have tried, more from the
   harder ones, and explains each wrong answer.
 - **Progress** centred on a weekly goal rather than a daily streak.
+- **Metronome**: above 120 clicks a minute it clicks every second beat; jazz and swing exercises then
+  click on 2 and 4, after a count-in on every beat.
 - **Evening mode**: a dim, warm theme with dark sheet music, switchable by hand or automatically at night.
 
 ## How sessions are planned
@@ -76,7 +79,7 @@ and installs to a phone's home screen.
   in the stats and moves the queue on.
 - There is no calendar. The queue only moves when you play, so skipped or extra sessions need no
   special handling.
-- An exercise is secure after Solid ratings at its target tempo on two different days. It then
+- An exercise is secure after Solid ratings at its target tempo two times in a row, on different days. It then
   returns every few days for the next stage, and at growing gaps once all stages are done.
 - Playing well above the target counts towards later stages too, but every stage still needs two
   days. After three solid ratings in a row at full tempo, new exercises start at full tempo instead

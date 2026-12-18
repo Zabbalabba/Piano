@@ -4,7 +4,7 @@ import { GENRES, TRACK_ITEMS, PIECE_ITEMS, TRACK_INFO, ITEM_BY_ID, ASSESS_PASSAG
 import { parseExercise, noteToMidi } from './music.js';
 import {
   newState, buildSession, structureFor, lengthBounds, applyRating, completeSession, applyLevel,
-  startTempo, nextPiece, FAST_FACTOR, PIECE_EXTRA, targetOf, versionsShown, stageGoal, stageTempos, isFeel, STAGES, TEMPO_SLACK, migrateProgress, knowsExercise, suggestLevelUp, speedCheckStep, setAside, easierThan, sampleBars, stats, trackProgress, rotates, ROTATE_FROM, MODULES_FROM,
+  startTempo, nextPiece, FAST_FACTOR, PIECE_EXTRA, targetOf, versionsShown, stageGoal, stageTempos, isFeel, STAGES, TEMPO_SLACK, migrateProgress, migrateConsecutive, knowsExercise, suggestLevelUp, speedCheckStep, setAside, easierThan, sampleBars, stats, trackProgress, rotates, ROTATE_FROM, MODULES_FROM,
 } from './planner.js';
 import { unlock, playEvents, playNote, chime, audio, silence, loadPiano } from './audio.js';
 import { startInput, stopInput, inputMode, midiSupported, micSupported } from './input.js';
@@ -68,6 +68,11 @@ function migrate(st) {
     // are never skipped by level.
     migrateProgress(st);
     st.progressV = 2;
+  }
+  if (st.progressV < 3) {
+    // A stage's two Solid days now have to be two plays in a row.
+    migrateConsecutive(st);
+    st.progressV = 3;
   }
   return st;
 }
@@ -1314,10 +1319,11 @@ function runExercise({ item, minutes, label, role, onDone, onQuit, onSwap }) {
         return;
       }
       if (info.stageUp) toast(`${STAGES[info.stageUp]}!${info.stage < 3 ? ' It comes back in a few days for the next stage.' : isFeel(item) ? ' It keeps coming back every week or two to refine.' : ' All three stages done.'}`);
-      else if (el.dataset.v === 'solid' && info.counted && info.daysToward === 1) toast(`Day 1 of 2 for ${STAGES[info.stage + 1]}. Play it Solid again on another day.`);
+      else if (el.dataset.v === 'solid' && info.counted && info.daysToward === 1) toast(`1 of 2 for ${STAGES[info.stage + 1]}. Play it Solid again the next time it comes up, on another day.`);
       else if (el.dataset.v === 'solid' && info.counted) toast(`Counted for ${STAGES[info.stage + 1]} today.`);
-      else if (el.dataset.v === 'solid' && !info.atTempo) toast(`Solid at ${tempo} bpm. ${info.stage < 3 ? `${STAGES[info.stage + 1]} counts from about ${Math.ceil(info.target * TEMPO_SLACK)} bpm, so not today. ` : ''}Next time: ${info.nextTempo} bpm.`);
-      else if (el.dataset.v === 'hard') toast(`Next time a little slower: ${info.nextTempo} bpm.`);
+      else if (el.dataset.v === 'solid' && !info.atTempo) toast(`Solid at ${tempo} bpm. ${info.stage < 3 ? `${STAGES[info.stage + 1]} counts from about ${Math.ceil(info.target * TEMPO_SLACK)} bpm, so not today${info.restarted ? ', and its count starts again' : ''}. ` : ''}Next time: ${info.nextTempo} bpm.`);
+      else if (el.dataset.v === 'hard') toast(`Next time a little slower: ${info.nextTempo} bpm.${info.restarted ? ` The count for ${STAGES[info.stage + 1]} starts again.` : ''}`);
+      else if (info.restarted) toast(`The count for ${STAGES[info.stage + 1]} starts again: it needs Solid two times in a row.`);
       finishRating();
     },
   });

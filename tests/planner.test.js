@@ -454,16 +454,45 @@ test('a review is not the same exercise as a focus exercise in another key', () 
   assert.equal(familyOf(ITEM_BY_ID['tq-c-ht']), familyOf(ITEM_BY_ID['tq-f-r']));
 });
 
-test('a Solid below the stage tempo does not count as a day, and says so', () => {
-  const s = newState();
-  s.sessions = 20;
-  s.items['jz-walk'] = { st: 'mastered', solid: 0, reps: 4, stage: 2, bpm: 160, top: 167, days: { 2: ['2026-11-23', '2026-12-3'], 3: ['2026-12-12'] } };
-  const below = applyRating(s, 'jz-walk', 'solid', 150, new Date(2026, 11, 18, 22).getTime());
+test('a stage needs Solid two times in a row: anything else starts its count again', () => {
+  const walk = () => ({ st: 'mastered', solid: 0, reps: 4, stage: 2, bpm: 160, top: 167, days: { 2: ['2026-11-23', '2026-12-3'], 3: ['2026-12-12'] } });
+  const at = (d, h = 22) => new Date(2026, 11, d, h).getTime();
+  // Solid, but below the tempo for In the style: the earlier day no longer counts.
+  let s = newState();
+  s.items['jz-walk'] = walk();
+  const below = applyRating(s, 'jz-walk', 'solid', 150, at(18));
   assert.equal(below.counted, false);
-  assert.equal(below.atTempo, false);
-  assert.equal(below.daysToward, 1, 'still the day from before');
+  assert.equal(below.restarted, true);
+  assert.equal(below.daysToward, 0);
   assert.equal(below.target, 160);
-  const at = applyRating(s, 'jz-walk', 'solid', 156, new Date(2026, 11, 19, 22).getTime());
-  assert.equal(at.counted, true);
-  assert.equal(at.stageUp, 3);
+  assert.equal(applyRating(s, 'jz-walk', 'solid', 160, at(19)).daysToward, 1);
+  assert.equal(applyRating(s, 'jz-walk', 'solid', 160, at(21)).stageUp, 3);
+  // Okay also starts the count again.
+  s = newState();
+  s.items['jz-walk'] = walk();
+  assert.equal(applyRating(s, 'jz-walk', 'ok', 160, at(18)).restarted, true);
+  assert.deepEqual(s.items['jz-walk'].days[3], []);
+  // Two plays in a row at tempo make the stage.
+  s = newState();
+  s.items['jz-walk'] = walk();
+  const ok = applyRating(s, 'jz-walk', 'solid', 156, at(18));
+  assert.equal(ok.counted, true);
+  assert.equal(ok.stageUp, 3);
+  // Same day: a counted Solid earlier today stays after a slower round later today.
+  s = newState();
+  s.items['jz-walk'] = { ...walk(), days: { 2: ['2026-11-23', '2026-12-3'] } };
+  applyRating(s, 'jz-walk', 'solid', 160, at(18, 20));
+  applyRating(s, 'jz-walk', 'ok', 150, at(18, 21));
+  assert.deepEqual(s.items['jz-walk'].days[3], ['2026-12-18']);
+});
+
+test('migration: days before a play that did not count are dropped', async () => {
+  const { migrateConsecutive } = await import('../js/planner.js');
+  const s = newState();
+  s.items['jz-walk'] = { st: 'mastered', stage: 2, last: new Date(2026, 11, 18, 22).getTime(), days: { 2: ['2026-11-23', '2026-12-3'], 3: ['2026-12-12'] } };
+  s.items['tq-chromatic'] = { st: 'learning', stage: 0, last: new Date(2026, 11, 17, 22).getTime(), days: { 1: ['2026-12-17'], 2: ['2026-12-17'] } };
+  migrateConsecutive(s);
+  assert.deepEqual(s.items['jz-walk'].days[3], []);
+  assert.deepEqual(s.items['jz-walk'].days[2], ['2026-11-23', '2026-12-3'], 'finished stages are left alone');
+  assert.deepEqual(s.items['tq-chromatic'].days, { 1: ['2026-12-17'], 2: ['2026-12-17'] });
 });

@@ -1,7 +1,7 @@
 // The exercise player: transport, metronome, guide sound, scoring, and the two views
 // (falling keys on a canvas, or scrolling sheet music).
 
-import { parseExercise, isBlackKey, midiToName } from './music.js';
+import { parseExercise, isBlackKey, midiToName, clicksOn } from './music.js';
 import { audio, playNote, click, silence, resumeIfPaused } from './audio.js';
 import { renderSheet, cursorX, beatAtX } from './sheet.js';
 import { onNote, hears, inputMode } from './input.js';
@@ -32,6 +32,7 @@ export function createPlayer({ item, stage, bpm, view, hands = 'B', guide = true
     if (bpm / q > 120 && q < p.barBeats) q = p.barBeats;
     return q;
   };
+  const backbeatStyle = (item.swing || item.track === 'jazz') && p.barBeats === 4 && p.pulse === 1;
   // Where you are in the exercise while stopped (in beats), and where playing starts and loops back
   // to: the start of the bar you are in. Drag the notes or step with the arrows to move.
   let at = 0;
@@ -127,13 +128,16 @@ export function createPlayer({ item, stage, bpm, view, hands = 'B', guide = true
     for (let c = c0; c <= c1; c++) {
       if (once && c > 0) break;
       const base = c * cycle;
-      for (let b = 0; b < cycle - 1e-6; b += pulse()) {
+      const q = pulse();
+      // Jazz and swing in 4/4, once the click is every second beat: it falls on 2 and 4, the
+      // backbeat, as jazz players practise. The count-in still clicks every beat, accent on 1.
+      const backbeat = backbeatStyle && q === 2;
+      for (let b = 0; b < cycle - 1e-6; b += p.pulse) {
         const abs = base + b;
         if (abs < scheduled || abs >= horizon) continue;
         const inCount = b < countIn - 1e-6;
-        if (inCount || metronome) {
-          const accent = Math.abs((b % p.barBeats)) < 1e-6;
-          click(t0 + abs * spb(), accent);
+        if (clicksOn(b, { barBeats: p.barBeats, every: q, backbeat, inCount }) && (inCount || metronome)) {
+          click(t0 + abs * spb(), b % p.barBeats < 1e-6);
         }
       }
       if (guide) {
