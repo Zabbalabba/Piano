@@ -66,7 +66,7 @@ test('a little longer stretches the exercises; five minutes or more longer adds 
 });
 
 test('the piece you started stays until it is done', () => {
-  const s = mk(10, 5, ['classical', 'jazz', 'latin']);
+  const s = mk(10, 5, ['classical', 'blues']);
   const first = nextPiece(s);
   s.sessions = 1;
   const other = nextPiece(s);
@@ -266,7 +266,7 @@ test('two Hard ratings in a row are flagged; the first step of a track has nothi
   assert.equal(easierThan(ITEM_BY_ID['fd-rh']), null);
   assert.equal(easierThan(ITEM_BY_ID['fd-bass']).id, 'fd-turns');
   assert.equal(easierThan(ITEM_BY_ID['pc-elise']).id, 'pc-minuet');
-  assert.equal(easierThan(ITEM_BY_ID['pc-ode']).id, 'cl-melody-alberti');
+  assert.equal(easierThan(ITEM_BY_ID['pc-melodie']).id, 'cl-melody-alberti');
 });
 
 
@@ -299,7 +299,7 @@ test('exercises below your level do not open new keys; scales and pieces have no
   applyLevel(s, 3);
   assert.equal(versionsShown(s, 'bl-form').length, 0);
   assert.equal(KEY_VERSIONS['tq-g-ht'], undefined);
-  assert.equal(KEY_VERSIONS['pc-ode'], undefined);
+  assert.equal(KEY_VERSIONS['pc-melodie'], undefined);
 });
 
 test('secure takes Solid at the target on two different days', () => {

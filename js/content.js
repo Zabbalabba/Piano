@@ -259,13 +259,22 @@ const SLIP_G = bars(
   'A4@3+D5@5/e B4@3+D5@5/q. A4@3+D5@5/e B4@3+D5@5/q.', 'D5@3+G5@5/e E5@3+G5@5/q. D5@3+G5@5/e E5@3+G5@5/q.',
   'E4@3+A4@5/e F#4@3+A4@5/q. E4@3+A4@5/e F#4@3+A4@5/q.', 'A4@3+D5@5/e B4@3+D5@5/q. B4@3+D5@5/h',
 );
-const ODE_A1 = 'E4/q E4 F4 G4 | G4 F4 E4 D4 | C4 C4 D4 E4 | E4/q. D4/e D4/h';
-const ODE_A2 = 'E4/q E4 F4 G4 | G4 F4 E4 D4 | C4 C4 D4 E4 | D4/q. C4/e C4/h';
 // Schumann, "Melodie" (Album for the Young, Op. 68 No. 1), first section. Notes and the printed
 // fingering (5 on E and G, 1-2-3-1 in bar 4; left hand 5 on C, 3 on E) from the Mutopia Project
 // engraving of the Peters edition. Both hands are in the treble clef in the original.
 const SCHUMANN_RH = 'E5@5/q D5 C5 B4 | A4/e C5 B4 D5 C5/q G4 | G5@5/q F5 E5 C5 | B4@1/q F#4@2+A4@3 G4@1 r';
 const SCHUMANN_LH = 'C4@5/e G4 F4 G4 E4 G4 C4 E4 | F4 D4 G4 F4 E4 F4 E4 D4 | E4@3 G4 D4 G4 C4 G4 E4 G4 | D4 G4 C4 D4 B3 D4 G3/q';
+// The rest of the piece, same source. Bars 5-12 are played twice. Where the right hand splits into
+// two voices (bar 8: F held over A-C-B-D) the F is written as a short note with the A. The edition
+// marks finger changes on held notes (4 then 5) on that F and in bar 11; the starting finger is shown.
+const SCHUMANN_B_RH = bars(
+  'D5@3/q C5 B4 r', 'F5@3/q E5 D5 r', 'A5@5/q G5 F5 E5', 'D5/e F5 E5 G5 A4+F5@4 C5 B4 D5',
+  'C5@3+E5@5/q D5 C5 B4', 'A4/e C5 B4 D5 C5/q G4', 'A5@5/q G5@4 B4@1+F5@4 C5@2+E5@4', 'D5@3/e F5@5 B4@1 D5@3 C5@2/q r',
+);
+const SCHUMANN_B_LH = bars(
+  'F4@2/e G4 E4 G4 D4 G4 F#4 G4', 'D4@3 G4 C4 G4 B3 G4 F#4 G4', 'F4@2 G4 E4 G4 D4 G4 C4 G4', 'B3 G4 C4 C#4 D4/q G4',
+  'C4@5/e G4 F4 G4 E4 G4 C4 E4', 'F4 D4 G4 F4 E4 F4 E4 C4', 'F4 C5 E4 C5 D4 G4 C4 G4', 'F4 A4 G4 F4 E4 G4 C4/q',
+);
 
 const SCARB = bars(
   'D4/h D4/q', 'A4/h A4/q', 'E4/q. F4/e E4/q', 'D4/h.', 'r/q A4 C5', 'D5/h C5/q', 'A4/q B4 G4', 'A4/h.',
@@ -828,12 +837,11 @@ const LONG = '1/e 5 8 9 10 9 8 5';
 const PIECES = {
   classical: [
     {
-      id: 'pc-ode', lv: 1, bpm: 100, perf: 120, t: 'Ode to Joy', src: 'Ludwig van Beethoven, public domain',
-      rh: bars(ODE_A1, ODE_A2, 'D4/q D4 E4 C4 | D4 E4/e F4 E4/q C4 | D4 E4/e F4 E4/q D4 | C4/q D4 G3/h', ODE_A2),
-      lh: bars(
-        'C3/w | G3/w | C3/w | G3/h G3', 'C3/w | G3/w | C3/w | G3/h C3',
-        'G3/w | G3/h C3 | G3/w | C3/h G2', 'C3/w | G3/w | C3/w | G3/h C3',
-      ),
+      id: 'pc-melodie', lv: 2, bpm: 60, perf: 84, t: 'Melody (Schumann)',
+      tip: 'You know the opening from the exercises. Learn the middle part (from bar 9) hands separately first. In bars 15 and 23 the edition changes fingers on a held note: play G with 4, then slide 5 onto it while holding, so 4 is free for the F; do the same on the F, so 4 is free for the E. Keep the left hand soft and even under the melody.',
+      src: 'Schumann, Album for the Young Op. 68 No. 1, public domain. Notes and fingering from the Peters edition via the Mutopia Project',
+      rh: bars(SCHUMANN_RH, SCHUMANN_RH, SCHUMANN_B_RH, SCHUMANN_B_RH),
+      lh: bars(SCHUMANN_LH, SCHUMANN_LH, SCHUMANN_B_LH, SCHUMANN_B_LH),
     },
     {
       id: 'pc-minuet', lv: 2, bpm: 92, perf: 116, ts: [3, 4], key: 'G', t: 'Minuet in G',
