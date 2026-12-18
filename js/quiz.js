@@ -42,15 +42,32 @@ export const OLD_LEVELS = { read: { 1: 1, 2: 4, 3: 5 }, ear: { 1: 1, 2: 2, 3: 4 
 // ("int:7"). For each key the app keeps your last five scores: 1 right, 0 wrong, and 0.5 for a
 // right answer that took much longer than usual (note reading only). Keys you struggle with come
 // up more often, up to four times as often; about half of each round is still picked evenly, so
-// a round never turns into only your hardest questions.
-export const HISTORY = 5;
+// a round never turns into only your hardest questions. Keys you get right reliably (9 of your
+// last 10, quickly) come up about half as often as the rest, never less, so they stay fresh.
+export const HISTORY = 10;
+const STRUGGLE_WINDOW = 5;
 const TARGETED_SHARE = 0.5;
+const RELIABLE_WEIGHT = 0.5;
 
 export function struggle(scores) {
   if (!scores || !scores.length) return 0;
-  return scores.reduce((a, x) => a + (1 - x), 0) / scores.length;
+  const last = scores.slice(-STRUGGLE_WINDOW);
+  return last.reduce((a, x) => a + (1 - x), 0) / last.length;
 }
-const weight = (stats, key) => 1 + 3 * struggle(stats && stats[key]);
+export function reliable(scores) {
+  return !!scores && scores.length >= 10 && scores.slice(-10).filter((x) => x === 1).length >= 9;
+}
+const evenWeight = (stats, key) => (reliable(stats && stats[key]) ? RELIABLE_WEIGHT : 1);
+const weight = (stats, key) => (reliable(stats && stats[key]) ? RELIABLE_WEIGHT : 1 + 3 * struggle(stats && stats[key]));
+const pickWeighted = (options, w, rnd) => {
+  const total = options.reduce((a, q) => a + w(q), 0);
+  let r = rnd() * total;
+  for (const q of options) {
+    r -= w(q);
+    if (r <= 0) return q;
+  }
+  return options[options.length - 1];
+};
 
 // allowed(q): an extra rule for which questions may follow the last one. If none qualify, the ones
 // furthest from it (by distance(q)) are used, so no question is ever left out for long.
@@ -69,14 +86,9 @@ function choose(pool, stats, last, rnd, allowed = null, distance = null) {
       options = options.filter((q) => distance(q) === far);
     }
   }
-  if (!stats || rnd() < TARGETED_SHARE) return pick(options, rnd);
-  const total = options.reduce((a, q) => a + weight(stats, q.key), 0);
-  let r = rnd() * total;
-  for (const q of options) {
-    r -= weight(stats, q.key);
-    if (r <= 0) return q;
-  }
-  return options[options.length - 1];
+  if (!stats) return pick(options, rnd);
+  if (rnd() < TARGETED_SHARE) return pickWeighted(options, (q) => evenWeight(stats, q.key), rnd);
+  return pickWeighted(options, (q) => weight(stats, q.key), rnd);
 }
 
 export function readingPool(level) {
@@ -191,7 +203,7 @@ export function progressNotes(stats, keysThisRound) {
   const stronger = [];
   const tricky = [];
   for (const key of new Set(keysThisRound)) {
-    const h = (stats && stats[key]) || [];
+    const h = ((stats && stats[key]) || []).slice(-STRUGGLE_WINDOW);
     if (h.length < 2) continue;
     const lastTwo = h.slice(-2);
     if (lastTwo.every((x) => x === 1) && h.slice(0, -2).some((x) => x < 1)) stronger.push(key);

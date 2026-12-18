@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  levelDecision, levelStatus, readingQuestion, earQuestion, readingPool, earPool, recordAnswer, isSlow,
+  levelDecision, levelStatus, readingQuestion, earQuestion, readingPool, earPool, recordAnswer, isSlow, reliable,
   keyName, progressNotes, balancedShare, struggle, MAX_LEVEL, READ_LEVELS, EAR_LEVELS, READ_TIME_LIMIT,
 } from '../js/quiz.js';
 
@@ -91,10 +91,33 @@ test('a slow right answer counts as half a struggle', () => {
   assert.equal(struggle([1, 0.5, 0]), 0.5);
 });
 
-test('history keeps the last five answers per question', () => {
+test('history keeps the last ten answers per question; struggle looks at the last five', () => {
   let s = {};
-  for (let i = 0; i < 8; i++) s = recordAnswer(s, 'int:7', i % 2);
-  assert.equal(s['int:7'].length, 5);
+  for (let i = 0; i < 14; i++) s = recordAnswer(s, 'int:7', i % 2);
+  assert.equal(s['int:7'].length, 10);
+  assert.equal(struggle([0, 0, 0, 0, 0, 1, 1, 1, 1, 1]), 0);
+});
+
+test('questions you reliably get right come up about half as often, never less', () => {
+  assert.equal(reliable([1, 1, 1, 1, 1, 1, 1, 1, 1]), false); // needs ten answers
+  assert.equal(reliable([1, 1, 1, 1, 0, 1, 1, 1, 1, 1]), true);
+  assert.equal(reliable([1, 1, 1, 0.5, 0, 1, 1, 1, 1, 1]), false); // a slow answer is not reliable
+  const pool = earPool(4);
+  const N = 30000;
+  const share = (stats) => {
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const n = {};
+    let last = null;
+    for (let i = 0; i < N; i++) { last = earQuestion(4, rnd, stats, last); n[last.key] = (n[last.key] || 0) + 1; }
+    return (k) => (n[k] || 0) / N;
+  };
+  const before = share({});
+  const stats = { 'int:12': Array(10).fill(1), 'int:5': [1, 1, 1, 1, 1, 1, 0, 0, 0, 1] };
+  const after = share(stats);
+  assert.ok(Math.abs(before('int:12') - 1 / pool.length) < 0.02);
+  assert.ok(after('int:12') > 0.35 * before('int:12') && after('int:12') < 0.7 * before('int:12'), `octave ${after('int:12')}`);
+  assert.ok(after('int:5') > 1.5 * after('int:12') * 2, `fourth ${after('int:5')}`);
 });
 
 test('readable names and progress notes', () => {
