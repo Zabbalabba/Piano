@@ -453,3 +453,17 @@ test('a review is not the same exercise as a focus exercise in another key', () 
   assert.equal(plan.slots.find((x) => x.role === 'review').item.id, 'tq-inv-c');
   assert.equal(familyOf(ITEM_BY_ID['tq-c-ht']), familyOf(ITEM_BY_ID['tq-f-r']));
 });
+
+test('a Solid below the stage tempo does not count as a day, and says so', () => {
+  const s = newState();
+  s.sessions = 20;
+  s.items['jz-walk'] = { st: 'mastered', solid: 0, reps: 4, stage: 2, bpm: 160, top: 167, days: { 2: ['2026-11-23', '2026-12-3'], 3: ['2026-12-12'] } };
+  const below = applyRating(s, 'jz-walk', 'solid', 150, new Date(2026, 11, 18, 22).getTime());
+  assert.equal(below.counted, false);
+  assert.equal(below.atTempo, false);
+  assert.equal(below.daysToward, 1, 'still the day from before');
+  assert.equal(below.target, 160);
+  const at = applyRating(s, 'jz-walk', 'solid', 156, new Date(2026, 11, 19, 22).getTime());
+  assert.equal(at.counted, true);
+  assert.equal(at.stageUp, 3);
+});

@@ -349,7 +349,7 @@ export function speedCheckStep(results, current, count) {
 export const STAGES = ['Learning', 'Secure', 'Fluent', 'In the style'];
 const NOTES_PER_MINUTE_CAP = 170;
 const DAYS_PER_STAGE = 2;
-const TEMPO_SLACK = 0.97; // a beat or two under the stage tempo still counts
+export const TEMPO_SLACK = 0.97; // a beat or two under the stage tempo still counts
 export const isFeel = (item) => !!item.goal;
 
 // Notes per beat in the busiest hand, e.g. 1 for a quarter-note scale, 2 for eighth notes.
@@ -450,6 +450,8 @@ export function applyRating(state, id, rating, tempo, now = Date.now()) {
     if (!list.includes(today)) p.days[s] = [...list, today];
   };
 
+  const working = Math.min(before + 1, 3);
+  const daysBefore = (p.days[working] || []).length;
   if (rating === 'solid') {
     if (isFeel(item)) {
       if (before < 3 && tempo >= item.bpm * 0.9) addDay(before + 1);
@@ -502,6 +504,8 @@ export function applyRating(state, id, rating, tempo, now = Date.now()) {
   return {
     becameMastered, fast, atTempo, target, nextTempo: p.bpm,
     stageUp: stage > before ? stage : 0, stage, daysToward: stageDays(state, item),
+    // Whether this rating added today as a day towards the stage you were working on.
+    counted: before < 3 && (p.days[working] || []).length > daysBefore,
     hardTwice: p.hardRun >= 2,
   };
 }
