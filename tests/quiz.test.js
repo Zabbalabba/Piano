@@ -234,3 +234,29 @@ test('ear levels 5-10 add sixths, then the rest of the intervals, chords, and ot
   }
   assert.equal(keyName('chord:dom7'), 'Dominant 7th chords');
 });
+
+test('ear log records what was picked, the lowest note, the way and the question before', async () => {
+  const { earQuestion: eq, earLogEntry } = await import('../js/quiz.js');
+  let seed = 3;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  let sawWrong = false;
+  for (let i = 0; i < 200; i++) {
+    const q = eq(10, rnd);
+    if (!q.keys) continue;
+    const wrong = q.choices.find((c) => c !== q.answer);
+    const e = earLogEntry(q, wrong, { level: 10, ms: 2345, prev: 'int:5', prevRight: false, now: 1e12 });
+    assert.equal(e.k, q.key);
+    assert.equal(e.c, q.keys[wrong]);
+    assert.notEqual(e.c, e.k);
+    assert.equal(e.lo, Math.min(...q.notes.flat()));
+    assert.equal(e.ms, 2300);
+    assert.equal(e.p, 'int:5');
+    assert.equal(e.pr, 0);
+    assert.equal(e.l, 10);
+    if (q.key.startsWith('int:')) assert.ok(['up', 'down', 'together'].includes(e.w));
+    const ok = earLogEntry(q, q.answer, { level: 10, ms: 900 });
+    assert.ok(!('c' in ok) && !('p' in ok), 'a right answer with no question before stores neither');
+    sawWrong = true;
+  }
+  assert.ok(sawWrong);
+});

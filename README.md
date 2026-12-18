@@ -22,7 +22,10 @@ and installs to a phone's home screen.
   for reading, ten for ear: 1–4 intervals up to the octave and major/minor chords, 5 sixths, 6 tritone
   and sevenths, 7 diminished and augmented chords, 8 seventh chords, 9 intervals going down, 10 both
   notes at once). After a wrong ear answer, your answer and the real one play from the same first
-  note so you can compare them. Answers you get right 9 times out of your last 10 come up half as often. Moving up is offered at 85% over your last 40 answers at a level (90%
+  note so you can compare them. Answers you get right 9 times out of your last 10 come up half as often.
+  Each ear answer is also logged in detail for later analysis (what you picked, the lowest note, up/down/
+  together, the question before and whether it was right, answer time; last 3000 answers). The log
+  doesn't change which questions you get. Moving up is offered at 85% over your last 40 answers at a level (90%
   from 20 on), and you can decline. The first 20 answers after a level change never count against
   you; after that a step back is offered under 60%, and only happens automatically at 50% or less
   with under 60% of answers right. Every note or interval counts equally in the score, and ones you

@@ -14,7 +14,7 @@ import { TOPICS, TOPIC_BY_ID, theoryQuestion, reviewTopic, nextTopic, recordTopi
 import {
   readingQuestion, earQuestion, levelDecision, levelStatus, READ_LEVELS, EAR_LEVELS, LEVEL_WINDOW, GRACE,
   MAX_LEVEL, OLD_LEVELS, READ_TIME_LIMIT,
-  recordAnswer, isSlow, keyName, progressNotes,
+  recordAnswer, isSlow, keyName, progressNotes, earLogEntry, EAR_LOG_MAX,
 } from './quiz.js';
 
 const KEY = 'piano.v1';
@@ -515,7 +515,7 @@ function askQuestion({ kind, q, header, skip, onSkip, onAnswer, progressText = '
     skip: () => onSkip && onSkip(),
     hear: (el) => playParts([{ notes: el.dataset.v === 'chosen' ? q.alt[chosen] : q.notes, el }]),
     both: () => both(),
-    next: () => { if (stop) stop(); clearMarks(); onAnswer(false, ms); },
+    next: () => { if (stop) stop(); clearMarks(); onAnswer(false, ms, chosen); },
     ans: async (el) => {
       if (answered) return;
       answered = true;
@@ -548,7 +548,7 @@ function askQuestion({ kind, q, header, skip, onSkip, onAnswer, progressText = '
         both();
         return;
       }
-      setTimeout(() => onAnswer(right, ms), right ? 650 : 1500);
+      setTimeout(() => onAnswer(right, ms, chosen), right ? 650 : 1500);
     },
   }, () => { if (stop) stop(); clearMarks(); });
   if (kind === 'read') {
@@ -615,6 +615,7 @@ function runQuiz(kind, done) {
     let i = 0;
     let right = 0;
     let last = null;
+    let prevRight = null;
     const asked = [];
     // Only time spent on questions counts, at most a minute per question, so a round left open
     // does not add up to an hour of "practice".
@@ -679,13 +680,18 @@ function runQuiz(kind, done) {
       const level = S.profile.level[key];
       const stats = S.quiz.stats[key];
       const q = kind === 'read' ? readingQuestion(level, last, Math.random, stats) : earQuestion(level, Math.random, stats, last);
+      const prevKey = last && last.key;
       last = q;
       shownAt = performance.now();
       askQuestion({
         kind, q, compare: true,
         header: `<div class="topbar"><button class="icon-btn" data-act="quit" aria-label="Close">✕</button><b>${title}</b><span>${i + 1} / ${total}</span></div>`,
-        onAnswer: (ok, ms) => {
+        onAnswer: (ok, ms, chosen) => {
           i += 1;
+          if (kind === 'ear') {
+            S.quiz.earLog = [...(S.quiz.earLog || []), earLogEntry(q, chosen, { level, ms, prev: prevKey, prevRight })].slice(-EAR_LOG_MAX);
+            prevRight = ok;
+          }
           if (ok) right += 1;
           active += Math.min(60000, ms) + (ok ? 650 : 1500);
           // Note reading: a right answer over the time limit for this level counts as half right

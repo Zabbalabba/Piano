@@ -200,6 +200,7 @@ export function earQuestion(level, rnd = Math.random, stats = null, last = null)
       answer: CHORDS[q.chord].label,
       // What each answer would have sounded like, on the same lowest note, for comparing after a miss.
       alt: Object.fromEntries(q.set.map((c) => [CHORDS[c].label, chordNotes(c)])),
+      keys: Object.fromEntries(q.set.map((c) => [CHORDS[c].label, `chord:${c}`])),
     };
   }
   const way = intervalWay(level, rnd);
@@ -214,7 +215,21 @@ export function earQuestion(level, rnd = Math.random, stats = null, last = null)
     answer: INTERVALS[q.semis],
     // Each answer from the same first note, played the same way, for comparing after a wrong answer.
     alt: Object.fromEntries(q.set.map((x) => [INTERVALS[x], shape(x)])),
+    keys: Object.fromEntries(q.set.map((x) => [INTERVALS[x], `int:${x}`])),
   };
+}
+
+// A detailed record of one ear answer, kept only for looking at later (it does not change which
+// questions you get): what was played, what you picked, the lowest note, how the interval was
+// played, the question before it and whether that one was right, and how long you took.
+export const EAR_LOG_MAX = 3000;
+export function earLogEntry(q, chosen, { level, ms, prev = null, prevRight = null, now = Date.now() }) {
+  const e = { t: Math.round(now / 1000), l: level, k: q.key, lo: Math.min(...q.notes.flat()), ms: Math.round(ms / 100) * 100 };
+  const picked = (q.keys && q.keys[chosen]) || chosen;
+  if (picked !== q.key) e.c = picked;
+  if (q.way) e.w = q.way;
+  if (prev) { e.p = prev; e.pr = prevRight ? 1 : 0; }
+  return e;
 }
 
 // Record one answer for a key. Returns the updated stats object.
