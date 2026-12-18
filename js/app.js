@@ -467,17 +467,38 @@ function speedCheck(fromLevel, done) {
 }
 
 // One quiz question (reading or ear). Shared by the skill check and the practice modules.
-function askQuestion({ kind, q, header, skip, onSkip, onAnswer, progressText = '' }) {
+// compare: after a wrong ear answer, play your answer and then what was played, from the same
+// first note, and wait for Next.
+function askQuestion({ kind, q, header, skip, onSkip, onAnswer, progressText = '', compare = false }) {
   let answered = false;
+  let chosen = null;
+  let ms = 0;
   const shownAt = performance.now();
   let stop = null;
-  const play = async () => {
+  let marks = [];
+  const clearMarks = () => { marks.forEach(clearTimeout); marks = []; $app.querySelectorAll('.cmp.playing').forEach((b) => b.classList.remove('playing')); };
+  // parts: [{ notes, el }] played one after the other, each button lit while its sound plays.
+  const playParts = async (parts) => {
     await unlock();
     if (stop) stop();
+    clearMarks();
     const ev = [];
-    q.notes.forEach((group, i) => group.forEach((m) => ev.push({ t: i * 1.1, d: 1, midi: m })));
+    let t = 0;
+    for (const { notes, el } of parts) {
+      const from = t;
+      notes.forEach((group) => { group.forEach((m) => ev.push({ t, d: 1, midi: m })); t += 1.1; });
+      const len = t - from;
+      if (el) {
+        marks.push(setTimeout(() => el.classList.add('playing'), from * 1000));
+        marks.push(setTimeout(() => el.classList.remove('playing'), (from + len) * 1000));
+      }
+      t += 0.9;
+    }
     stop = playEvents(ev, 60);
   };
+  const play = () => playParts([{ notes: q.notes }]);
+  const cmpBtn = (which) => $app.querySelector(`.cmp[data-v="${which}"]`);
+  const both = () => playParts([{ notes: q.alt[chosen], el: cmpBtn('chosen') }, { notes: q.notes, el: cmpBtn('actual') }]);
   show(`<main class="page quiz">${header}
     ${progressText ? `<p class="muted">${progressText}</p>` : ''}
     ${kind === 'read'
@@ -487,10 +508,14 @@ function askQuestion({ kind, q, header, skip, onSkip, onAnswer, progressText = '
     ${skip ? `<button class="link" data-act="skip">${skip}</button>` : ''}</main>`, {
     play,
     skip: () => onSkip && onSkip(),
+    hear: (el) => playParts([{ notes: el.dataset.v === 'chosen' ? q.alt[chosen] : q.notes, el }]),
+    both: () => both(),
+    next: () => { if (stop) stop(); clearMarks(); onAnswer(false, ms); },
     ans: async (el) => {
       if (answered) return;
       answered = true;
-      const right = el.dataset.v === q.answer;
+      chosen = el.dataset.v;
+      const right = chosen === q.answer;
       el.classList.add(right ? 'right' : 'wrong');
       if (!right) $app.querySelectorAll('.answer').forEach((b) => { if (b.dataset.v === q.answer) b.classList.add('right'); });
       if (kind === 'read') {
@@ -498,10 +523,20 @@ function askQuestion({ kind, q, header, skip, onSkip, onAnswer, progressText = '
         unlock();
         playNote(noteToMidi(q.note), audio().currentTime + 0.01, 1.4, 0.85, 0.3);
       }
-      const ms = performance.now() - shownAt;
+      ms = performance.now() - shownAt;
+      if (!right && compare && q.alt && q.alt[chosen]) {
+        $app.querySelector('.answers').insertAdjacentHTML('afterend', `<div class="compare">
+          <p class="muted">Hear the difference: your answer first, then what was played, from the same first note.</p>
+          <button class="btn cmp" data-act="hear" data-v="chosen"><span>Your answer</span><b>${esc(chosen)}</b><i>▶</i></button>
+          <button class="btn cmp" data-act="hear" data-v="actual"><span>What was played</span><b>${esc(q.answer)}</b><i>▶</i></button>
+          <div class="two-btns"><button class="btn" data-act="both">Both again</button><button class="btn primary" data-act="next">Next</button></div>
+        </div>`);
+        both();
+        return;
+      }
       setTimeout(() => onAnswer(right, ms), right ? 650 : 1500);
     },
-  }, () => { if (stop) stop(); });
+  }, () => { if (stop) stop(); clearMarks(); });
   if (kind === 'read') {
     try { renderNote(document.getElementById('nt'), q.clef, q.note); } catch (err) { console.error(err); }
   } else {
@@ -629,7 +664,7 @@ function runQuiz(kind, done) {
       last = q;
       shownAt = performance.now();
       askQuestion({
-        kind, q,
+        kind, q, compare: true,
         header: `<div class="topbar"><button class="icon-btn" data-act="quit" aria-label="Close">✕</button><b>${title}</b><span>${i + 1} / ${total}</span></div>`,
         onAnswer: (ok, ms) => {
           i += 1;

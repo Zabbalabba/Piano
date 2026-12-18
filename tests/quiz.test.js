@@ -194,3 +194,12 @@ test('two notes never take turns, even when both are weak spots', () => {
     b = q;
   }
 });
+
+test('ear questions carry every answer from the same first note, for comparing after a miss', () => {
+  for (const level of [2, 3, 4]) for (let i = 0; i < 200; i++) {
+    const q = earQuestion(level);
+    assert.deepEqual(Object.keys(q.alt).sort(), [...q.choices].sort());
+    assert.deepEqual(q.alt[q.answer], q.notes);
+    for (const c of q.choices) assert.equal(q.alt[c][0][0], q.notes[0][0]);
+  }
+});

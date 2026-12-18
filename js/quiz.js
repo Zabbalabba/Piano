@@ -155,6 +155,8 @@ export function earQuestion(level, rnd = Math.random, stats = null, last = null)
       notes: [[base, base + (q.major ? 4 : 3), base + 7]],
       choices: ['Minor', 'Major'],
       answer: q.major ? 'Major' : 'Minor',
+      // What each answer would have sounded like, for comparing after a wrong answer.
+      alt: { Minor: [[base, base + 3, base + 7]], Major: [[base, base + 4, base + 7]] },
     };
   }
   return {
@@ -163,6 +165,8 @@ export function earQuestion(level, rnd = Math.random, stats = null, last = null)
     notes: [[base], [base + q.semis]],
     choices: q.set.map((x) => INTERVALS[x]),
     answer: INTERVALS[q.semis],
+    // Each answer from the same first note, for comparing after a wrong answer.
+    alt: Object.fromEntries(q.set.map((x) => [INTERVALS[x], [[base], [base + x]]])),
   };
 }
 
