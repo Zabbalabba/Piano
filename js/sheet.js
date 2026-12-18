@@ -142,6 +142,16 @@ export function beatAtX(anchors, x) {
 }
 
 // A single note on a short stave, for the note-reading practice.
+// A key signature on a treble staff, for the theory lessons. key: a major key such as 'D' or 'Eb'.
+export function renderKeySig(host, keyName) {
+  const F = VF();
+  host.innerHTML = '';
+  const renderer = new F.Renderer(host, F.Renderer.Backends.SVG);
+  renderer.resize(200, 130);
+  const ctx = renderer.getContext();
+  new F.Stave(10, 15, 180).addClef('treble').addKeySignature(keyName).setContext(ctx).draw();
+}
+
 export function renderNote(host, clef, name) {
   const F = VF();
   host.innerHTML = '';

@@ -176,8 +176,10 @@ button:disabled { opacity: 0.4; cursor: default; }
 
 .note-card { background: var(--paper); border-radius: var(--radius); display: grid; place-items: center; margin-bottom: 18px; min-height: 190px; }
 .answers { display: grid; gap: 8px; grid-template-columns: repeat(2, 1fr); margin-top: 16px; }
-.answers.n7 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.answers.n7 .btn { padding: 10px 4px; min-height: 56px; font-size: 1rem; line-height: 1.2; }
+.answers.many { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.answers.many .btn { padding: 10px 4px; min-height: 56px; font-size: 0.95rem; line-height: 1.2; overflow-wrap: break-word; }
+/* Seven or more choices (chords from level 8, most interval levels): three columns on phones so no word has to break. */
+.answers.many.lots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .answer.right { background: var(--good); color: #06220f; border-color: transparent; }
 .answer.wrong { background: var(--bad); color: var(--bg); border-color: transparent; }
 .compare { margin-top: 16px; display: grid; gap: 8px; }
@@ -225,7 +227,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-@media (min-width: 560px) { .answers.n7 { gap: 8px; grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+@media (min-width: 560px) { .answers.many, .answers.many.lots { gap: 8px; grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @media (orientation: landscape) and (max-height: 500px) {
   .ex-head p, .ex-head details { display: none; }
   .exercise .controls { grid-template-columns: 1fr 1fr; }
@@ -261,3 +263,34 @@ button:disabled { opacity: 0.4; cursor: default; }
 .ex-head .goal { color: var(--text); font-size: 0.84rem; margin-top: 4px; line-height: 1.35; }
 .ex-head .goal b { color: var(--accent); font-weight: 600; }
 @media (orientation: landscape) and (max-height: 500px) { .ex-head .goal { display: none; } }
+
+/* ---- theory */
+.tiles.two { grid-template-columns: repeat(2, 1fr); }
+.answers.long { grid-template-columns: 1fr; }
+.kb-wrap { background: var(--paper); border-radius: var(--radius); padding: 12px; margin: 12px 0; }
+.kb { display: block; width: 100%; height: auto; max-height: 150px; }
+.kb .w { fill: var(--key-white); stroke: var(--key-edge); stroke-width: 1; }
+.kb .b { fill: var(--key-black); }
+.kb .on { fill: var(--accent); }
+.kb .lbl { font: 600 11px system-ui, sans-serif; text-anchor: middle; fill: var(--accent-ink); }
+.kb .lbl.b { font-size: 9px; }
+.kb-fig { margin: 14px 0; }
+.kb-fig .kb-wrap { margin: 0 0 6px; }
+.kb-fig figcaption { color: var(--muted); font-size: 0.92rem; margin-bottom: 8px; }
+.sig-card { background: var(--paper); border-radius: var(--radius); display: grid; place-items: center; min-height: 130px; margin: 12px 0; }
+.sig-card svg { display: block; filter: var(--ink-filter); }
+.listen { display: flex; align-items: center; gap: 12px; margin: 12px 0; color: var(--muted); }
+.listen .btn { flex: none; }
+.table-wrap { overflow-x: auto; margin: 12px 0; }
+.theory-table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+.theory-table th, .theory-table td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.theory-table th { color: var(--muted); font-weight: 600; }
+.lesson p { line-height: 1.5; }
+.row.topic { gap: 12px; justify-content: flex-start; }
+.row.topic > span:nth-child(2) { flex: 1; }
+.row.topic .num { flex: none; width: 24px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.badge { flex: none; font-size: 0.8rem; padding: 3px 8px; border-radius: 999px; background: var(--card2); color: var(--muted); }
+.badge.good { color: var(--good); }
+.badge.accent { background: var(--accent); color: var(--accent-ink); }
+/* In a lesson, the test button comes after the reading rather than floating over it. */
+.page.lesson .foot { position: static; background: none; padding: 24px 0 0; justify-items: center; }

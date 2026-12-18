@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   levelDecision, levelStatus, readingQuestion, earQuestion, readingPool, earPool, recordAnswer, isSlow, reliable,
-  keyName, progressNotes, balancedShare, struggle, MAX_LEVEL, READ_LEVELS, EAR_LEVELS, READ_TIME_LIMIT,
+  keyName, progressNotes, balancedShare, INTERVALS, struggle, MAX_LEVEL, READ_LEVELS, EAR_LEVELS, READ_TIME_LIMIT,
 } from '../js/quiz.js';
 
 // Answers spread over a few question types, so the balanced score matches the raw share.
@@ -22,7 +22,8 @@ test('moving up: 90% after 20, 85% over 40, never before 20', () => {
   assert.equal(up(1, log(34, 6)), true);
   assert.equal(up(1, log(33, 7)), false);
   assert.equal(up(5, log(40, 0)), false);
-  assert.equal(levelDecision('ear', 4, log(40, 0)), null);
+  assert.equal(levelDecision('ear', 4, log(40, 0)), 'up');
+  assert.equal(levelDecision('ear', 10, log(40, 0)), null);
 });
 
 test('moving back: the first 20 answers after a change are free', () => {
@@ -202,4 +203,34 @@ test('ear questions carry every answer from the same first note, for comparing a
     assert.deepEqual(q.alt[q.answer], q.notes);
     for (const c of q.choices) assert.equal(q.alt[c][0][0], q.notes[0][0]);
   }
+});
+
+test('ear levels 5-10 add sixths, then the rest of the intervals, chords, and other ways to play intervals', () => {
+  const keys = (l) => earPool(l).map((q) => q.key);
+  assert.ok(keys(5).includes('int:8') && keys(5).includes('int:9') && !keys(5).includes('int:6'));
+  assert.equal(earPool(6).filter((q) => q.type === 'int').length, 12);
+  assert.deepEqual(earPool(7).filter((q) => q.type === 'chord').map((q) => q.chord), ['major', 'minor', 'dim', 'aug']);
+  assert.equal(earPool(8).filter((q) => q.type === 'chord').length, 7);
+  const ways = (l) => new Set(Array.from({ length: 400 }, () => earQuestion(l)).filter((q) => q.way).map((q) => q.way));
+  assert.deepEqual([...ways(8)], ['up']);
+  assert.deepEqual([...ways(9)].sort(), ['down', 'up']);
+  assert.deepEqual([...ways(10)].sort(), ['down', 'together', 'up']);
+  for (let i = 0; i < 400; i++) {
+    const q = earQuestion(10);
+    if (!q.way) continue; // a chord
+    const all = q.notes.flat();
+    assert.ok(Math.min(...all) >= 48 && Math.max(...all) <= 84);
+    assert.ok(q.choices.includes(q.answer));
+    if (q.way === 'down') assert.ok(q.notes[0][0] > q.notes[1][0]);
+    if (q.way === 'together') assert.equal(q.notes.length, 1);
+    const span = q.way === 'together' ? q.notes[0][1] - q.notes[0][0] : Math.abs(q.notes[1][0] - q.notes[0][0]);
+    assert.equal(q.answer, INTERVALS[span]);
+  }
+  for (let i = 0; i < 200; i++) {
+    const q = earQuestion(8);
+    if (!q.key.startsWith('chord:')) continue;
+    assert.equal(q.choices.length, 7);
+    assert.deepEqual(q.alt[q.answer], q.notes);
+  }
+  assert.equal(keyName('chord:dom7'), 'Dominant 7th chords');
 });

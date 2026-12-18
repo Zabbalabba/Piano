@@ -19,7 +19,10 @@ and installs to a phone's home screen.
   its place. After two Hard ratings in a row, the app offers this itself.
 - **Every exercise explains itself**: what it is, what it does for you, and how to practise it.
 - **Ear training and note reading**: choose the number of questions (steps of 5). Small levels (five
-  for reading, four for ear). Moving up is offered at 85% over your last 40 answers at a level (90%
+  for reading, ten for ear: 1–4 intervals up to the octave and major/minor chords, 5 sixths, 6 tritone
+  and sevenths, 7 diminished and augmented chords, 8 seventh chords, 9 intervals going down, 10 both
+  notes at once). After a wrong ear answer, your answer and the real one play from the same first
+  note so you can compare them. Answers you get right 9 times out of your last 10 come up half as often. Moving up is offered at 85% over your last 40 answers at a level (90%
   from 20 on), and you can decline. The first 20 answers after a level change never count against
   you; after that a step back is offered under 60%, and only happens automatically at 50% or less
   with under 60% of answers right. Every note or interval counts equally in the score, and ones you
@@ -40,6 +43,11 @@ and installs to a phone's home screen.
   stage needs Solid on two different days. Levels only mark technique and foundation exercises as
   known; genre exercises are never skipped.
 - **Skill check** at setup (note reading, ear, sight-reading passages and a speed check on real exercises), **ear training** and **note reading** as optional extras or on their own.
+- **Theory**: 12 short lessons (the keyboard, steps, rhythm, major scales, key signatures, intervals,
+  triads, inversions, chords in a key, minor keys, seventh chords, cadences), with keyboard pictures,
+  key signatures in notation and sound examples. Each has a 10-question check that changes every round;
+  8 right marks the topic as done. A mixed review asks across the topics you have tried, more from the
+  harder ones, and explains each wrong answer.
 - **Progress** centred on a weekly goal rather than a daily streak.
 - **Evening mode**: a dim, warm theme with dark sheet music, switchable by hand or automatically at night.
 
@@ -93,6 +101,7 @@ To host it, enable GitHub Pages for the repository (Settings → Pages → Deplo
 - `js/audio.js`, `js/input.js`, `js/detect.js` – sound, MIDI and microphone listening
 - `piano/` – grand piano samples, one every three semitones
 - `js/quiz.js` – note reading and ear training questions
+- `js/theory.js` – theory lessons and question makers, with a note-spelling engine
 - `js/app.js` – screens
 - `vendor/vexflow.js` – VexFlow 4.2.5 (MIT) for music notation
 

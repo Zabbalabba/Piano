@@ -32,7 +32,7 @@ export const READ_LEVELS = {
   5: 'Both clefs with ledger lines',
 };
 
-export const MAX_LEVEL = { read: 5, ear: 4 };
+export const MAX_LEVEL = { read: 5, ear: 10 };
 // Levels before they were split into smaller steps, mapped to the matching new level.
 export const OLD_LEVELS = { read: { 1: 1, 2: 4, 3: 5 }, ear: { 1: 1, 2: 2, 3: 4 } };
 
@@ -112,8 +112,20 @@ export function readingQuestion(level, last, rnd = Math.random, stats = null) {
   return { ...q, answer: q.note[0], choices: LETTERS, prevKey: last ? last.key : null };
 }
 
-const INTERVALS = {
-  1: 'Half step', 2: 'Whole step', 3: 'Minor third', 4: 'Major third', 5: 'Fourth', 7: 'Fifth', 12: 'Octave',
+export const INTERVALS = {
+  1: 'Half step', 2: 'Whole step', 3: 'Minor third', 4: 'Major third', 5: 'Fourth', 6: 'Tritone', 7: 'Fifth',
+  8: 'Minor sixth', 9: 'Major sixth', 10: 'Minor seventh', 11: 'Major seventh', 12: 'Octave',
+};
+
+// Chord types, as half steps above the lowest note. The labels are the answer buttons.
+export const CHORDS = {
+  major: { label: 'Major', notes: [0, 4, 7] },
+  minor: { label: 'Minor', notes: [0, 3, 7] },
+  dim: { label: 'Diminished', notes: [0, 3, 6] },
+  aug: { label: 'Augmented', notes: [0, 4, 8] },
+  dom7: { label: 'Dominant 7th', notes: [0, 4, 7, 10] },
+  maj7: { label: 'Major 7th', notes: [0, 4, 7, 11] },
+  min7: { label: 'Minor 7th', notes: [0, 3, 7, 10] },
 };
 
 export const EAR_LEVELS = {
@@ -121,15 +133,45 @@ export const EAR_LEVELS = {
   2: 'Step, third, fifth or octave',
   3: 'Adds half step, fourth and minor third',
   4: 'Adds major and minor chords',
+  5: 'Adds sixths',
+  6: 'Adds the tritone and sevenths',
+  7: 'Adds diminished and augmented chords',
+  8: 'Adds seventh chords',
+  9: 'Intervals going down as well',
+  10: 'Intervals with both notes at once as well',
 };
+
+const intervalSet = (level) => (level === 2 ? [2, 4, 7, 12]
+  : level <= 4 ? [1, 2, 3, 4, 5, 7, 12]
+    : level === 5 ? [1, 2, 3, 4, 5, 7, 8, 9, 12]
+      : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+const chordSet = (level) => (level < 4 ? []
+  : level < 7 ? ['major', 'minor']
+    : level < 8 ? ['major', 'minor', 'dim', 'aug']
+      : Object.keys(CHORDS));
 
 export function earPool(level) {
   if (level === 1) return [2, 3, 4, 5, 7].map((gap) => ({ key: `hl:${gap}`, type: 'hl', gap }));
-  const set = level === 2 ? [2, 4, 7, 12] : [1, 2, 3, 4, 5, 7, 12];
-  const pool = set.map((semis) => ({ key: `int:${semis}`, type: 'int', semis, set }));
-  if (level >= 4) pool.push({ key: 'chord:major', type: 'chord', major: true }, { key: 'chord:minor', type: 'chord', major: false });
-  return pool;
+  const set = intervalSet(level);
+  const chords = chordSet(level);
+  return [
+    ...set.map((semis) => ({ key: `int:${semis}`, type: 'int', semis, set })),
+    ...chords.map((c) => ({ key: `chord:${c}`, type: 'chord', chord: c, set: chords })),
+  ];
 }
+
+// How an interval is played: up (one note, then a higher one), down, or both notes together.
+function intervalWay(level, rnd) {
+  if (level < 9) return 'up';
+  const r = rnd();
+  if (level === 9) return r < 0.5 ? 'up' : 'down';
+  return r < 0.4 ? 'up' : r < 0.7 ? 'down' : 'together';
+}
+const WAY_PROMPT = {
+  up: 'Which interval do you hear?',
+  down: 'Which interval do you hear? (going down)',
+  together: 'Which interval do you hear? (both notes at once)',
+};
 
 // Ear questions start anywhere from C3 to C5, and never on a note of the previous question, so
 // you cannot simply compare with what you just heard.
@@ -149,24 +191,29 @@ export function earQuestion(level, rnd = Math.random, stats = null, last = null)
     };
   }
   if (q.type === 'chord') {
+    const chordNotes = (c) => [CHORDS[c].notes.map((x) => base + x)];
     return {
       key: q.key,
-      prompt: 'Major or minor chord?',
-      notes: [[base, base + (q.major ? 4 : 3), base + 7]],
-      choices: ['Minor', 'Major'],
-      answer: q.major ? 'Major' : 'Minor',
-      // What each answer would have sounded like, for comparing after a wrong answer.
-      alt: { Minor: [[base, base + 3, base + 7]], Major: [[base, base + 4, base + 7]] },
+      prompt: q.set.length === 2 ? 'Major or minor chord?' : 'Which chord do you hear?',
+      notes: chordNotes(q.chord),
+      choices: q.set.length === 2 ? ['Minor', 'Major'] : q.set.map((c) => CHORDS[c].label),
+      answer: CHORDS[q.chord].label,
+      // What each answer would have sounded like, on the same lowest note, for comparing after a miss.
+      alt: Object.fromEntries(q.set.map((c) => [CHORDS[c].label, chordNotes(c)])),
     };
   }
+  const way = intervalWay(level, rnd);
+  // Down starts on the upper note; all ways stay within the same range.
+  const shape = (x) => (way === 'up' ? [[base], [base + x]] : way === 'down' ? [[base + q.semis], [base + q.semis - x]] : [[base, base + x]]);
   return {
     key: q.key,
-    prompt: 'Which interval do you hear?',
-    notes: [[base], [base + q.semis]],
+    way,
+    prompt: WAY_PROMPT[way],
+    notes: shape(q.semis),
     choices: q.set.map((x) => INTERVALS[x]),
     answer: INTERVALS[q.semis],
-    // Each answer from the same first note, for comparing after a wrong answer.
-    alt: Object.fromEntries(q.set.map((x) => [INTERVALS[x], [[base], [base + x]]])),
+    // Each answer from the same first note, played the same way, for comparing after a wrong answer.
+    alt: Object.fromEntries(q.set.map((x) => [INTERVALS[x], shape(x)])),
   };
 }
 
@@ -198,7 +245,7 @@ export function keyName(key) {
   }
   if (kind === 'hl') return { 2: 'Higher or lower by a step', 3: 'Higher or lower by a third', 4: 'Higher or lower by a third', 5: 'Higher or lower by a fourth', 7: 'Higher or lower by a fifth' }[v];
   if (kind === 'int') return INTERVALS[v];
-  if (kind === 'chord') return v === 'major' ? 'Major chords' : 'Minor chords';
+  if (kind === 'chord') return CHORDS[v] ? `${CHORDS[v].label} chords` : key;
   return key;
 }
 

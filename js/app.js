@@ -9,7 +9,8 @@ import {
 import { unlock, playEvents, playNote, chime, audio, silence, loadPiano } from './audio.js';
 import { startInput, stopInput, inputMode, midiSupported, micSupported } from './input.js';
 import { createPlayer, stopAllPlayers } from './player.js';
-import { renderSheet, renderNote } from './sheet.js';
+import { renderSheet, renderNote, renderKeySig } from './sheet.js';
+import { TOPICS, TOPIC_BY_ID, theoryQuestion, reviewTopic, nextTopic, recordTopic, keyboardSvg, QUESTION_COUNT, DONE_SHARE } from './theory.js';
 import {
   readingQuestion, earQuestion, levelDecision, levelStatus, READ_LEVELS, EAR_LEVELS, LEVEL_WINDOW, GRACE,
   MAX_LEVEL, OLD_LEVELS, READ_TIME_LIMIT,
@@ -43,6 +44,7 @@ function load() {
           levels: (saved.quiz || {}).levels || 1,
           quiet: { ...base.quiz.quiet, ...((saved.quiz || {}).quiet || {}) },
         },
+        theory: { topics: { ...((saved.theory || {}).topics || {}) }, stats: { ...((saved.theory || {}).stats || {}) } },
       };
     }
   } catch { /* start fresh */ }
@@ -370,7 +372,8 @@ function skillCheck(done) {
 
   // Harder after two right in a row; stops after two misses or when the top level is reached.
   const quizStep = (kind, n, then) => {
-    const top = MAX_LEVEL[kind];
+    // The skill check places you up to ear level 4; the higher levels come by moving up.
+    const top = kind === 'ear' ? Math.min(4, MAX_LEVEL.ear) : MAX_LEVEL[kind];
     let level = 1;
     let streak = 0;
     let misses = 0;
@@ -478,7 +481,7 @@ function askQuestion({ kind, q, header, skip, onSkip, onAnswer, progressText = '
   let marks = [];
   const clearMarks = () => { marks.forEach(clearTimeout); marks = []; $app.querySelectorAll('.cmp.playing').forEach((b) => b.classList.remove('playing')); };
   // parts: [{ notes, el }] played one after the other, each button lit while its sound plays.
-  const playParts = async (parts) => {
+  const playParts = async (parts, gap = 1.1) => {
     await unlock();
     if (stop) stop();
     clearMarks();
@@ -486,7 +489,7 @@ function askQuestion({ kind, q, header, skip, onSkip, onAnswer, progressText = '
     let t = 0;
     for (const { notes, el } of parts) {
       const from = t;
-      notes.forEach((group) => { group.forEach((m) => ev.push({ t, d: 1, midi: m })); t += 1.1; });
+      notes.forEach((group) => { group.forEach((m) => ev.push({ t, d: Math.min(1, gap * 1.6), midi: m })); t += gap; });
       const len = t - from;
       if (el) {
         marks.push(setTimeout(() => el.classList.add('playing'), from * 1000));
@@ -496,15 +499,17 @@ function askQuestion({ kind, q, header, skip, onSkip, onAnswer, progressText = '
     }
     stop = playEvents(ev, 60);
   };
-  const play = () => playParts([{ notes: q.notes }]);
+  const play = () => playParts([{ notes: q.notes }], q.notes && q.notes.length > 3 && q.notes.every((g) => g.length === 1) ? 0.55 : 1.1);
   const cmpBtn = (which) => $app.querySelector(`.cmp[data-v="${which}"]`);
   const both = () => playParts([{ notes: q.alt[chosen], el: cmpBtn('chosen') }, { notes: q.notes, el: cmpBtn('actual') }]);
   show(`<main class="page quiz">${header}
     ${progressText ? `<p class="muted">${progressText}</p>` : ''}
     ${kind === 'read'
       ? '<div class="note-card"><div id="nt"></div></div>'
-      : `<p class="lead">${q.prompt}</p><button class="btn big" data-act="play">Play the sound</button>`}
-    <div class="answers n${q.choices.length}">${q.choices.map((c) => `<button class="btn answer" data-act="ans" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+      : kind === 'theory'
+        ? `<p class="lead">${esc(q.prompt)}</p>${q.kb ? `<div class="kb-wrap">${keyboardSvg(q.kb)}</div>` : ''}${q.sig ? '<div class="sig-card"><div id="sig"></div></div>' : ''}${q.listen ? '<button class="btn big" data-act="play">Play the sound</button>' : ''}`
+        : `<p class="lead">${q.prompt}</p><button class="btn big" data-act="play">Play the sound</button>`}
+    <div class="answers${q.choices.length > 4 ? ` many${q.choices.length > 6 ? ' lots' : ''}` : q.choices.some((c) => c.length > 16) ? ' long' : ''}">${q.choices.map((c) => `<button class="btn answer" data-act="ans" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>
     ${skip ? `<button class="link" data-act="skip">${skip}</button>` : ''}</main>`, {
     play,
     skip: () => onSkip && onSkip(),
@@ -524,6 +529,15 @@ function askQuestion({ kind, q, header, skip, onSkip, onAnswer, progressText = '
         playNote(noteToMidi(q.note), audio().currentTime + 0.01, 1.4, 0.85, 0.3);
       }
       ms = performance.now() - shownAt;
+      if (!right && kind === 'theory') {
+        // Why the answer is what it is, with its sound where there is one, before moving on.
+        $app.querySelector('.answers').insertAdjacentHTML('afterend', `<div class="compare">
+          <p>${esc(q.why || '')}</p>
+          ${q.notes && !q.listen ? '<button class="btn" data-act="play">Hear it</button>' : ''}
+          <button class="btn primary" data-act="next">Next</button>
+        </div>`);
+        return;
+      }
       if (!right && compare && q.alt && q.alt[chosen]) {
         $app.querySelector('.answers').insertAdjacentHTML('afterend', `<div class="compare">
           <p class="muted">Hear the difference: your answer first, then what was played, from the same first note.</p>
@@ -539,6 +553,9 @@ function askQuestion({ kind, q, header, skip, onSkip, onAnswer, progressText = '
   }, () => { if (stop) stop(); clearMarks(); });
   if (kind === 'read') {
     try { renderNote(document.getElementById('nt'), q.clef, q.note); } catch (err) { console.error(err); }
+  } else if (kind === 'theory') {
+    if (q.sig) try { renderKeySig(document.getElementById('sig'), q.sig); } catch (err) { console.error(err); }
+    if (q.listen && audio().state === 'running') play();
   } else {
     // Needs a tap on some browsers before sound may start; try anyway.
     if (audio().state === 'running') play();
@@ -691,6 +708,130 @@ function runQuiz(kind, done) {
   choose();
 }
 
+// ---------------------------------------------------------------- theory
+
+// A short sound for the lessons: groups of notes one after another (a group sounds together).
+function playGroups(groups) {
+  const gap = groups.length > 3 && groups.every((g) => g.length === 1) ? 0.55 : 1.2;
+  const ev = [];
+  groups.forEach((g, i) => g.forEach((m) => ev.push({ t: i * gap, d: Math.min(1.1, gap * 1.6), midi: m })));
+  return playEvents(ev, 60);
+}
+
+function theoryHome() {
+  const prog = S.theory.topics;
+  const next = nextTopic(prog);
+  const done = TOPICS.filter((t) => prog[t.id] && prog[t.id].best >= DONE_SHARE).length;
+  const tried = TOPICS.filter((t) => prog[t.id] && prog[t.id].tries).length;
+  const status = (t) => {
+    const p = prog[t.id];
+    if (p && p.best >= DONE_SHARE) return `<span class="badge good">✓ ${Math.round(p.best * QUESTION_COUNT)}/${QUESTION_COUNT}</span>`;
+    if (p && p.tries) return `<span class="badge">${Math.round(p.best * QUESTION_COUNT)}/${QUESTION_COUNT}</span>`;
+    return t.id === next ? '<span class="badge accent">Next</span>' : '';
+  };
+  show(`<main class="page theory">
+    <div class="topbar"><button class="icon-btn" data-act="back" aria-label="Back">✕</button><b>Theory</b><span></span></div>
+    <p class="lead">Short lessons, each with a ${QUESTION_COUNT}-question check. ${QUESTION_COUNT * DONE_SHARE} right marks a topic as done. Away from the piano is fine.</p>
+    <p class="muted">${done} of ${TOPICS.length} topics done</p>
+    ${tried >= 2 ? `<button class="btn primary big" data-act="review">Mixed review · ${QUESTION_COUNT} questions</button><p class="note">Questions from the topics you have tried, more from the ones you find harder.</p>` : ''}
+    <section class="card rows">${TOPICS.map((t, i) => `<button class="row topic" data-act="topic" data-id="${t.id}">
+      <span class="num">${i + 1}</span><span><b>${esc(t.title)}</b><small>${esc(t.sub)}</small></span>${status(t)}</button>`).join('')}
+    </section>
+  </main>`, {
+    back: home,
+    topic: (el) => theoryLesson(el.dataset.id),
+    review: async () => { await unlock(); theoryQuiz(null); },
+  });
+}
+
+function theoryLesson(id) {
+  const t = TOPIC_BY_ID[id];
+  const i = TOPICS.indexOf(t);
+  let stop = null;
+  const block = (b, n) => {
+    const hear = b.play ? `<button class="btn sm" data-act="hear" data-i="${n}">▶ Hear it</button>` : '';
+    if (b.p) return `<p>${b.p}</p>`;
+    if (b.kb) return `<figure class="kb-fig"><div class="kb-wrap">${keyboardSvg(b.kb)}</div><figcaption>${b.cap || ''}</figcaption>${hear}</figure>`;
+    if (b.sig) return `<figure class="kb-fig"><div class="sig-card"><div id="sig-${n}"></div></div><figcaption>${b.cap || ''}</figcaption></figure>`;
+    if (b.rows) return `<div class="table-wrap"><table class="theory-table"><thead><tr>${b.rows[0].map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${b.rows.slice(1).map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    if (b.play) return `<div class="listen">${hear}<span>${b.cap || ''}</span></div>`;
+    return '';
+  };
+  show(`<main class="page theory lesson">
+    <div class="topbar"><button class="icon-btn" data-act="back" aria-label="Back">✕</button><b>${i + 1} / ${TOPICS.length}</b><span></span></div>
+    <h1>${esc(t.title)}</h1>
+    ${t.lesson.map(block).join('')}
+    <div class="foot stack">
+      <button class="btn primary big" data-act="test">Test yourself · ${QUESTION_COUNT} questions</button>
+      ${TOPICS[i + 1] ? `<button class="link" data-act="next">Next topic: ${esc(TOPICS[i + 1].title)}</button>` : ''}
+    </div>
+  </main>`, {
+    back: theoryHome,
+    hear: async (el) => { await unlock(); if (stop) stop(); stop = playGroups(t.lesson[Number(el.dataset.i)].play); },
+    test: async () => { await unlock(); theoryQuiz(id); },
+    next: () => theoryLesson(TOPICS[i + 1].id),
+  }, () => { if (stop) stop(); });
+  t.lesson.forEach((b, n) => {
+    if (b.sig) try { renderKeySig(document.getElementById(`sig-${n}`), b.sig); } catch (err) { console.error(err); }
+  });
+}
+
+// A round of questions on one topic, or a mixed review (topicId null).
+function theoryQuiz(topicId) {
+  const total = QUESTION_COUNT;
+  let i = 0;
+  let right = 0;
+  let last = null;
+  let active = 0;
+  let shownAt = performance.now();
+  const minutes = () => (active + Math.min(60000, performance.now() - shownAt)) / 60000;
+  const title = topicId ? TOPIC_BY_ID[topicId].title : 'Mixed review';
+  const finish = (quit) => {
+    const mins = minutes();
+    recordExtra('theory', mins, quit);
+    if (quit && i === 0) return topicId ? theoryLesson(topicId) : theoryHome();
+    if (topicId && !quit) { S.theory.topics = recordTopic(S.theory.topics, topicId, right, total); save(); }
+    const share = right / Math.max(1, i);
+    const msg = !topicId ? 'Questions you miss come back more often in the next review.'
+      : quit ? 'Ended early, so this round does not count towards the topic.'
+        : share >= DONE_SHARE ? 'Topic done. It will come back in the mixed review now and then.'
+          : `${Math.ceil(total * DONE_SHARE)} right marks the topic as done. Read the lesson again, or try another round: the questions change each time.`;
+    show(`<main class="page center"><h1>${right} of ${i}</h1>
+      <p class="lead center-text">${esc(title)}</p>
+      <div class="card"><p class="muted">${msg}</p></div>
+      <div class="foot stack">
+        <button class="btn primary" data-act="again">Another round</button>
+        ${topicId ? '<button class="btn" data-act="lesson">Back to the lesson</button>' : ''}
+        <button class="btn" data-act="home">All topics</button>
+      </div></main>`, {
+      again: () => theoryQuiz(topicId),
+      lesson: () => theoryLesson(topicId),
+      home: theoryHome,
+    });
+  };
+  const ask = () => {
+    if (i >= total) return finish(false);
+    const tid = topicId || reviewTopic(S.theory.topics);
+    const q = theoryQuestion(tid, Math.random, S.theory.stats, last);
+    last = q;
+    shownAt = performance.now();
+    askQuestion({
+      kind: 'theory', q,
+      header: `<div class="topbar"><button class="icon-btn" data-act="quit" aria-label="Close">✕</button><b>${esc(title)}</b><span>${i + 1} / ${total}</span></div>`,
+      onAnswer: (ok) => {
+        active += Math.min(60000, performance.now() - shownAt);
+        i += 1;
+        if (ok) right += 1;
+        S.theory.stats = recordAnswer(S.theory.stats, q.key, ok ? 1 : 0);
+        save();
+        ask();
+      },
+    });
+    actions.quit = () => finish(true);
+  };
+  ask();
+}
+
 // ---------------------------------------------------------------- home
 
 function weekDots(st) {
@@ -722,10 +863,11 @@ function home() {
       <button class="link" data-act="quick">Low on time or energy? Just 2 minutes</button>
     </section>
     <h2>Separate practice</h2>
-    <div class="tiles">
+    <div class="tiles two">
       <button class="tile" data-act="ear"><b>Ear training</b><small>Level ${S.profile.level.ear}</small></button>
       <button class="tile" data-act="read"><b>Note reading</b><small>Level ${S.profile.level.read}</small></button>
       <button class="tile" data-act="pieces"><b>Pieces</b><small>${S.profile.genres.length * 3} for your genres</small></button>
+      <button class="tile" data-act="theory"><b>Theory</b><small>${TOPICS.filter((t) => (S.theory.topics[t.id] || {}).best >= DONE_SHARE).length} of ${TOPICS.length} topics done</small></button>
     </div>
   </main>${nav('home')}`, {
     go,
@@ -734,6 +876,7 @@ function home() {
     ear: async () => { await unlock(); runQuiz('ear', (min, quit) => { recordExtra('ear', min, quit); home(); }); },
     read: async () => { await unlock(); runQuiz('read', (min, quit) => { recordExtra('read', min, quit); home(); }); },
     pieces: () => library('pieces'),
+    theory: () => theoryHome(),
   });
 }
 
@@ -1260,6 +1403,7 @@ function progress() {
     }).join('')}
       <div class="row"><span><b>Note reading</b><small>${READ_LEVELS[S.profile.level.read]}</small></span><span class="lvl">Level ${S.profile.level.read}</span></div>
       <div class="row"><span><b>Ear</b><small>${EAR_LEVELS[S.profile.level.ear]}</small></span><span class="lvl">Level ${S.profile.level.ear}</span></div>
+      <div class="row"><span><b>Theory</b><small>${TOPICS.filter((t) => (S.theory.topics[t.id] || {}).best >= DONE_SHARE).length} of ${TOPICS.length} topics done</small></span></div>
     </section>
   </main>${nav('progress')}`, { go });
 }
