@@ -632,6 +632,7 @@ function runQuiz(kind, done) {
           : moved === 'auto' ? `Most answers at the last level were guesses, so you moved back to level ${lvl} to make it solid. Your count starts fresh here.`
           : moved === 'stay' ? 'Staying at this level. The next offer is based on new answers.'
           : moved === 'keep' ? `Keeping this level. No step-back offer for at least ${GRACE} more answers.`
+          : lvl >= MAX_LEVEL[key] ? `${pct}. This is the top level${key === 'ear' ? ' for ear training' : ' for note reading'}, so there is no level to move up to. Rounds here keep you sharp and work on your weak spots.`
           : count <= GRACE ? `${st.answers} answers at this level so far. Moving up can be offered from 20 answers on, at 90%. Your first ${GRACE} answers at a level never count against you.`
           : `${pct}. 85% or more over ${LEVEL_WINDOW} answers is ready to move up.`;
         card = `<div class="card"><p class="muted">${where}</p></div>`;
