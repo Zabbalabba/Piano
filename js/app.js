@@ -13,7 +13,7 @@ import { renderSheet, renderNote, renderKeySig } from './sheet.js';
 import { TOPICS, TOPIC_BY_ID, theoryQuestion, reviewTopic, nextTopic, recordTopic, keyboardSvg, QUESTION_COUNT, DONE_SHARE } from './theory.js';
 import {
   readingQuestion, earQuestion, levelDecision, levelStatus, READ_LEVELS, EAR_LEVELS, LEVEL_WINDOW, GRACE,
-  MAX_LEVEL, OLD_LEVELS, READ_TIME_LIMIT,
+  MAX_LEVEL, OLD_LEVELS, READ_TIME_LIMIT, READ_LEVELS_V3, ACCURATE, landmarkHint,
   recordAnswer, isSlow, keyName, progressNotes, earLogEntry, EAR_LOG_MAX,
 } from './quiz.js';
 
@@ -62,6 +62,14 @@ function migrate(st) {
       if (h.core === false && (h.extras || []).length && h.extras.every((x) => x === 'ear' || x === 'read') && h.min > 15) h.min = 5;
     }
     st.quiz.levels = 2;
+  }
+  if (st.quiz.levels < 3) {
+    // The bass clef was split into two levels: F to middle C first, then the whole staff.
+    const old = st.profile.level.read;
+    st.profile.level.read = READ_LEVELS_V3[old] || old;
+    // Answers on the whole bass staff do not fit the new half-staff level: start its count fresh.
+    if (old === 3) { st.quiz.read = []; st.quiz.count.read = 0; st.quiz.quiet.read = 0; }
+    st.quiz.levels = 3;
   }
   if ((st.progressV || 1) < 2) {
     // Stages of mastery: two days per stage instead of mastering in one go, and genre exercises
@@ -478,7 +486,7 @@ function speedCheck(fromLevel, done) {
 // One quiz question (reading or ear). Shared by the skill check and the practice modules.
 // compare: after a wrong ear answer, play your answer and then what was played, from the same
 // first note, and wait for Next.
-function askQuestion({ kind, q, header, skip, onSkip, onAnswer, progressText = '', compare = false }) {
+function askQuestion({ kind, q, header, skip, onSkip, onAnswer, progressText = '', compare = false, hint = null }) {
   let answered = false;
   let chosen = null;
   let ms = 0;
@@ -554,7 +562,10 @@ function askQuestion({ kind, q, header, skip, onSkip, onAnswer, progressText = '
         both();
         return;
       }
-      setTimeout(() => onAnswer(right, ms, chosen), right ? 650 : 1500);
+      // Note reading: after a wrong or slow answer, how to find the note from a landmark.
+      const tip = hint && hint(right, ms);
+      if (tip) $app.querySelector('.answers').insertAdjacentHTML('afterend', `<p class="hint">${esc(tip)}</p>`);
+      setTimeout(() => onAnswer(right, ms, chosen), tip ? 3000 : right ? 650 : 1500);
     },
   }, () => { if (stop) stop(); clearMarks(); });
   if (kind === 'read') {
@@ -658,7 +669,7 @@ function runQuiz(kind, done) {
           : moved === 'keep' ? `Keeping this level. No step-back offer for at least ${GRACE} more answers.`
           : lvl >= MAX_LEVEL[key] ? `${pct}. This is the top level${key === 'ear' ? ' for ear training' : ' for note reading'}, so there is no level to move up to. Rounds here keep you sharp and work on your weak spots.`
           : count <= GRACE ? `${st.answers} answers at this level so far. Moving up can be offered from 20 answers on, at 90%. Your first ${GRACE} answers at a level never count against you.`
-          : `${pct}. 85% or more over ${LEVEL_WINDOW} answers is ready to move up.`;
+          : `${pct}. 85% or more over ${LEVEL_WINDOW} answers is ready to move up.${kind === 'read' && st.answers >= 20 && st.right / st.answers >= ACCURATE && st.slow * 3 > st.right ? ' Most of your answers are right, just slow: speed comes with repetition, so there is no need to step back.' : ''}`;
         card = `<div class="card"><p class="muted">${where}</p></div>`;
       }
       show(`<main class="page center"><h1>${right} of ${total}</h1>
@@ -691,6 +702,7 @@ function runQuiz(kind, done) {
       shownAt = performance.now();
       askQuestion({
         kind, q, compare: true,
+        hint: kind === 'read' ? (ok, ms) => (!ok || ms > READ_TIME_LIMIT[level] ? landmarkHint(q.clef, q.note) : null) : null,
         header: `<div class="topbar"><button class="icon-btn" data-act="quit" aria-label="Close">✕</button><b>${title}</b><span>${i + 1} / ${total}</span></div>`,
         onAnswer: (ok, ms, chosen) => {
           i += 1;

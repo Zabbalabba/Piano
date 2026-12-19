@@ -294,3 +294,4 @@ button:disabled { opacity: 0.4; cursor: default; }
 .badge.accent { background: var(--accent); color: var(--accent-ink); }
 /* In a lesson, the test button comes after the reading rather than floating over it. */
 .page.lesson .foot { position: static; background: none; padding: 24px 0 0; justify-items: center; }
+.hint { margin: 14px 2px 0; font-size: 1rem; line-height: 1.45; color: var(--muted); }

@@ -18,8 +18,9 @@ and installs to a phone's home screen.
 - **Too hard for now?** sets an exercise aside for a couple of sessions and puts the step before it in
   its place. After two Hard ratings in a row, the app offers this itself.
 - **Every exercise explains itself**: what it is, what it does for you, and how to practise it.
-- **Ear training and note reading**: choose the number of questions (steps of 5). Small levels (five
-  for reading, ten for ear: 1–4 intervals up to the octave and major/minor chords, 5 sixths, 6 tritone
+- **Ear training and note reading**: choose the number of questions (steps of 5). Small levels (six
+  for reading: treble middle C to G, the whole treble staff, bass F to middle C, the whole bass
+  staff, both mixed, both with ledger lines; ten for ear: 1–4 intervals up to the octave and major/minor chords, 5 sixths, 6 tritone
   and sevenths, 7 diminished and augmented chords, 8 seventh chords, 9 intervals going down, 10 both
   notes at once). After a wrong ear answer, your answer and the real one play from the same first
   note so you can compare them. Answers you get right 9 times out of your last 10 come up half as often.
@@ -32,7 +33,10 @@ and installs to a phone's home screen.
   get wrong (or, in note reading, answer much more slowly than usual) come up more often.
   In note reading, consecutive notes are at least a third apart (never the note from two questions
   back), and right answers slower than the level's time limit (3 s on level 1 down to 1.5 s on level
-  5) count half towards moving up. Ear questions start anywhere from C3 to C5, never on a note just
+  6) count half towards moving up; a new clef gets more time again (3 s, then 2.5 s). No step back is
+  offered for answers that are mostly right but slow, or from the first bass level to the treble clef.
+  After a wrong or slow bass-clef answer, a hint shows how to find the note from a landmark (low G on
+  the bottom line, F between the clef's dots, middle C). Ear questions start anywhere from C3 to C5, never on a note just
   heard.
 - **No tempo limit**: play as fast as you can, and progress follows.
 - **New keys**: once you master a genre or foundation exercise, it returns (after a couple of sessions,

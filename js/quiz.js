@@ -19,20 +19,27 @@ function naturals(from, to) {
 const READ_POOLS = {
   1: [['treble', naturals('C4', 'G4')]],
   2: [['treble', naturals('C4', 'G5')]],
-  3: [['bass', naturals('F2', 'C4')]],
-  4: [['treble', naturals('C4', 'G5')], ['bass', naturals('F2', 'C4')]],
-  5: [['treble', naturals('A3', 'C6')], ['bass', naturals('C2', 'E4')]],
+  3: [['bass', naturals('F3', 'C4')]],
+  4: [['bass', naturals('F2', 'C4')]],
+  5: [['treble', naturals('C4', 'G5')], ['bass', naturals('F2', 'C4')]],
+  6: [['treble', naturals('A3', 'C6')], ['bass', naturals('C2', 'E4')]],
 };
 
 export const READ_LEVELS = {
   1: 'Treble clef, middle C to G',
   2: 'The whole treble staff',
-  3: 'The bass clef',
-  4: 'Both clefs mixed',
-  5: 'Both clefs with ledger lines',
+  3: 'Bass clef, F to middle C',
+  4: 'The whole bass staff',
+  5: 'Both clefs mixed',
+  6: 'Both clefs with ledger lines',
 };
 
-export const MAX_LEVEL = { read: 5, ear: 10 };
+export const MAX_LEVEL = { read: 6, ear: 10 };
+// Levels that bring in something the level below does not train (the bass clef), so a step back
+// from them would not help: none is offered, and none happens by itself.
+const NO_STEP_BACK = { read: [3], ear: [] };
+// Reading levels after the bass clef was split in two (half, then the whole staff), by old level.
+export const READ_LEVELS_V3 = { 1: 1, 2: 2, 3: 3, 4: 5, 5: 6 };
 // Levels before they were split into smaller steps, mapped to the matching new level.
 export const OLD_LEVELS = { read: { 1: 1, 2: 4, 3: 5 }, ear: { 1: 1, 2: 2, 3: 4 } };
 
@@ -104,7 +111,8 @@ const staffDistance = (a, b) => (a.clef !== b.clef ? 99 : Math.abs(staffSteps(a.
 
 // A right answer slower than this counts as half right towards your level: fluent reading means
 // recognising a note, not working it out. The limit tightens as you move up.
-export const READ_TIME_LIMIT = { 1: 3000, 2: 2500, 3: 2000, 4: 1750, 5: 1500 };
+// A new clef starts with more time again.
+export const READ_TIME_LIMIT = { 1: 3000, 2: 2500, 3: 3000, 4: 2500, 5: 1750, 6: 1500 };
 
 export function readingQuestion(level, last, rnd = Math.random, stats = null) {
   const q = choose(readingPool(level), stats, last, rnd,
@@ -295,6 +303,8 @@ export function progressNotes(stats, keysThisRound) {
 export const LEVEL_WINDOW = 40;
 export const EARLY_AFTER = 20;
 export const GRACE = 20;
+// Three in four right (slow ones included) counts as accurate.
+export const ACCURATE = 0.75;
 const PRIOR = 3;
 
 // Log entries are { k: key, s: 1 or 0 }. Older saved logs hold plain 1 and 0: those count towards
@@ -327,12 +337,13 @@ export function levelDecision(kind, level, log, count = log.length, quietUntil =
   const recent = log.slice(-LEVEL_WINDOW);
   const n = recent.length;
   if (level < MAX_LEVEL[kind] && n >= EARLY_AFTER && balancedShare(recent) >= (n >= LEVEL_WINDOW ? 0.85 : 0.9)) return 'up';
-  if (level > 1 && count > GRACE) {
+  if (level > 1 && count > GRACE && !NO_STEP_BACK[kind].includes(level)) {
     const judged = log.slice(-Math.min(LEVEL_WINDOW, count - GRACE));
     if (judged.length >= EARLY_AFTER) {
       const share = balancedShare(judged);
       if (judged.length >= LEVEL_WINDOW && share <= 0.5 && rawShare(judged) < 0.6) return 'down';
-      if (share < 0.6 && count >= quietUntil) return 'offerDown';
+      // Mostly right but slow is not a reason to step back: speed comes with repetition.
+      if (share < 0.6 && rawShare(judged) < ACCURATE && count >= quietUntil) return 'offerDown';
     }
   }
   return null;
@@ -345,4 +356,26 @@ export function levelStatus(log) {
   const right = list.filter((x) => x.s > 0).length;
   const slow = list.filter((x) => x.s > 0 && x.s < 1).length;
   return { answers: recent.length, right, slow, share: balancedShare(recent), window: LEVEL_WINDOW };
+}
+
+// ---- landmarks for the bass clef
+//
+// Three notes to know on sight: low G (bottom line), F (the line between the clef's two dots, which
+// is why it is called the F clef) and middle C (the first ledger line above). Every other note is
+// read as a few steps from the nearest one, instead of being worked out from the treble clef.
+const BASS_LANDMARKS = [
+  { note: 'G2', is: 'G, the bottom line' },
+  { note: 'F3', is: "F, the line between the clef's two dots" },
+  { note: 'C4', is: 'middle C, the first ledger line above' },
+];
+const STEP_WORDS = ['', 'one step', 'two steps', 'three steps', 'four steps', 'five steps'];
+export function landmarkHint(clef, note) {
+  if (clef !== 'bass') return null;
+  const at = staffSteps(note);
+  // Nearest landmark; on a tie, the higher one (F rather than the bottom line, middle C rather than F).
+  const mark = [...BASS_LANDMARKS].sort((a, b) => Math.abs(staffSteps(a.note) - at) - Math.abs(staffSteps(b.note) - at) || staffSteps(b.note) - staffSteps(a.note))[0];
+  const d = at - staffSteps(mark.note);
+  const name = note[0];
+  if (!d) return `${name} is a landmark: ${mark.is}.`;
+  return `${name}: ${STEP_WORDS[Math.abs(d)]} ${d > 0 ? 'above' : 'below'} ${mark.is}.`;
 }

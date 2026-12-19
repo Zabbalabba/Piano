@@ -21,21 +21,21 @@ test('moving up: 90% after 20, 85% over 40, never before 20', () => {
   assert.equal(up(1, log(17, 3)), false);
   assert.equal(up(1, log(34, 6)), true);
   assert.equal(up(1, log(33, 7)), false);
-  assert.equal(up(5, log(40, 0)), false);
+  assert.equal(up(6, log(40, 0)), false);
   assert.equal(levelDecision('ear', 4, log(40, 0)), 'up');
   assert.equal(levelDecision('ear', 10, log(40, 0)), null);
 });
 
 test('moving back: the first 20 answers after a change are free', () => {
-  assert.equal(levelDecision('read', 3, log(0, 20)), null);
-  assert.equal(levelDecision('read', 3, log(5, 35), 40), 'offerDown');
+  assert.equal(levelDecision('read', 4, log(0, 20)), null);
+  assert.equal(levelDecision('read', 4, log(5, 35), 40), 'offerDown');
 });
 
 test('moving back is automatic only when clearly lost, otherwise offered', () => {
   const lost = log(15, 45); // 25% over the last 40 judged, after a free 20
-  assert.equal(levelDecision('read', 3, lost, 60), 'down');
-  assert.equal(levelDecision('read', 3, [...log(10, 10), ...log(22, 18)], 60), 'offerDown'); // 55%
-  assert.equal(levelDecision('read', 3, [...log(10, 10), ...log(26, 14)], 60), null); // 65%
+  assert.equal(levelDecision('read', 4, lost, 60), 'down');
+  assert.equal(levelDecision('read', 4, [...log(10, 10), ...log(22, 18)], 60), 'offerDown'); // 55%
+  assert.equal(levelDecision('read', 4, [...log(10, 10), ...log(26, 14)], 60), null); // 65%
   assert.equal(levelDecision('read', 1, lost, 60), null);
 });
 
@@ -45,13 +45,13 @@ test('60% or more right is never moved back automatically, even if the balanced 
   const l = [...Array(25).fill({ k: 'q0', s: 1 }), ...Array.from({ length: 15 }, (_, i) => ({ k: `x${i}`, s: 0 }))];
   assert.ok(balancedShare(l) <= 0.5);
   const judged = [...Array(20).fill({ k: 'z', s: 1 }), ...l];
-  assert.equal(levelDecision('read', 3, judged, 60), 'offerDown');
+  assert.equal(levelDecision('read', 4, judged, 60), 'offerDown');
 });
 
 test('a declined offer stays quiet for 20 more answers', () => {
   const l = [...log(10, 10), ...log(22, 18)];
-  assert.equal(levelDecision('read', 3, l, 60, 80), null);
-  assert.equal(levelDecision('read', 3, l, 80, 80), 'offerDown');
+  assert.equal(levelDecision('read', 4, l, 60, 80), null);
+  assert.equal(levelDecision('read', 4, l, 80, 80), 'offerDown');
 });
 
 test('a type seen only once does not swing the score', () => {
@@ -67,8 +67,9 @@ test('smaller levels', () => {
   assert.equal(Object.keys(READ_LEVELS).length, MAX_LEVEL.read);
   assert.equal(Object.keys(EAR_LEVELS).length, MAX_LEVEL.ear);
   assert.ok(readingPool(2).every((q) => q.clef === 'treble'));
-  assert.ok(readingPool(3).every((q) => q.clef === 'bass'));
-  assert.ok(readingPool(4).some((q) => q.clef === 'bass') && readingPool(4).some((q) => q.clef === 'treble'));
+  assert.deepEqual(readingPool(3).map((q) => q.key), ['bass:F3', 'bass:G3', 'bass:A3', 'bass:B3', 'bass:C4'], 'half the bass clef first');
+  assert.ok(readingPool(4).every((q) => q.clef === 'bass') && readingPool(4).length > 5);
+  assert.ok(readingPool(5).some((q) => q.clef === 'bass') && readingPool(5).some((q) => q.clef === 'treble'));
   assert.equal(earPool(3).some((q) => q.type === 'chord'), false);
   assert.equal(earPool(4).some((q) => q.type === 'chord'), true);
 });
@@ -259,4 +260,20 @@ test('ear log records what was picked, the lowest note, the way and the question
     sawWrong = true;
   }
   assert.ok(sawWrong);
+});
+
+test('bass clef: no step back to the treble clef, and none for accurate but slow answers', async () => {
+  const { READ_LEVELS_V3, landmarkHint, READ_TIME_LIMIT: limit } = await import('../js/quiz.js');
+  const lost = log(15, 45);
+  assert.equal(levelDecision('read', 3, lost, 60), null, 'level 3 is the first bass level');
+  assert.equal(levelDecision('read', 4, lost, 60), 'down', 'the whole staff steps back to the half');
+  // Your round: 32 of 40 right, 30 of them slow.
+  const slow = [...Array(20).fill({ k: 'z', s: 1 }), ...Array.from({ length: 40 }, (_, i) => ({ k: `bass:${i % 8}`, s: i < 30 ? 0.5 : i < 32 ? 1 : 0 }))];
+  assert.equal(levelDecision('read', 4, slow, 60), null);
+  assert.ok(limit[3] > limit[2] && limit[4] >= limit[2], 'a new clef gets more time again');
+  assert.deepEqual([1, 2, 3, 4, 5].map((l) => READ_LEVELS_V3[l]), [1, 2, 3, 5, 6]);
+  assert.equal(landmarkHint('bass', 'A2'), 'A: one step above G, the bottom line.');
+  assert.equal(landmarkHint('bass', 'F3'), "F is a landmark: F, the line between the clef's two dots.");
+  assert.equal(landmarkHint('bass', 'B3'), 'B: one step below middle C, the first ledger line above.');
+  assert.equal(landmarkHint('treble', 'E4'), null);
 });
