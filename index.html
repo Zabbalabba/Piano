@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Contraction timer</title>
+<meta name="claude:search" content="A contraction timer for labour: tap one big button when a contraction starts and again when it ends. It shows how long contractions last, how far apart they are, a chart of the last two hours and whether the 5-1-1 pattern has held for an hour. Dark, night-friendly design that works offline; also known as a labour contraction counter or tracker.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1220">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Contractions">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<claude-header id="top">
+  <h1>Contractions</h1>
+  <span id="saved" class="saved" role="status">Saved on this device</span>
+  <button id="settingsBtn" class="ghost" type="button" aria-haspopup="dialog">Settings</button>
+</claude-header>
+
+<p id="noStore" class="warn" hidden>This browser isn't letting the app save. Timing still works, but keep this page open and don't refresh it.</p>
+
+<main>
+  <section class="timer" aria-label="Timer">
+    <div id="status" class="status" aria-live="polite">
+      <div class="statusHead">
+        <strong id="statusTitle">Start timing when a contraction begins</strong>
+        <button id="ruleBtn" class="chip" type="button" aria-label="Change the rule">5-1-1</button>
+      </div>
+      <p id="statusText">Tap the button as a tightening starts, and again as it fades.</p>
+      <div id="bar" class="bar" hidden><i id="barFill"></i></div>
+    </div>
+
+    <button id="btn" class="big" type="button" aria-describedby="since">
+      <span id="btnLabel" class="label">Start</span>
+      <span id="btnTime" class="time" aria-hidden="true"></span>
+      <span id="btnSub" class="sub">contraction</span>
+    </button>
+    <p id="since" class="since" aria-live="off"></p>
+
+    <div id="stuck" class="stuck" hidden role="alert">
+      <p>Still going? Contractions rarely last over two minutes. You may have forgotten to stop the timer.</p>
+      <div class="row">
+        <button id="stuckStop" type="button">Stop now</button>
+        <button id="stuckEdit" type="button" class="ghost">Set the end time</button>
+      </div>
+    </div>
+
+    <div id="after" class="after" hidden>
+      <span id="afterLabel">How strong was it?</span>
+      <div class="row" role="group" aria-labelledby="afterLabel">
+        <button type="button" class="chip" data-int="1" aria-pressed="false">Mild</button>
+        <button type="button" class="chip" data-int="2" aria-pressed="false">Moderate</button>
+        <button type="button" class="chip" data-int="3" aria-pressed="false">Strong</button>
+      </div>
+    </div>
+    <button id="undo" class="ghost undo" type="button" hidden>Undo</button>
+  </section>
+
+  <section class="data" aria-label="Pattern">
+    <div class="stats">
+      <div><span>Every</span><b id="sInt">–</b><small>average gap, last hour</small></div>
+      <div><span>Lasting</span><b id="sDur">–</b><small>average length, last hour</small></div>
+      <div><span>Count</span><b id="sCount">0</b><small>in the last hour</small></div>
+    </div>
+
+    <figure class="chart">
+      <figcaption>Last two hours <small>bar width and height show how long each one lasted</small></figcaption>
+      <svg id="chart" role="img" aria-label="Chart of contractions over the last two hours"></svg>
+    </figure>
+
+    <div class="listHead">
+      <h2>History</h2>
+      <button id="add" type="button" class="ghost">Add a missed one</button>
+    </div>
+    <div class="scroll">
+      <table id="list">
+        <thead><tr><th>Started</th><th>Lasted</th><th>Apart</th><th>Strength</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p id="empty" class="empty">No contractions yet. Your timings will appear here, newest first. Tap a row to fix a time.</p>
+
+    <div class="tools">
+      <button id="copy" type="button">Copy summary for midwife</button>
+      <button id="csv" type="button" class="ghost">Export CSV</button>
+      <button id="clear" type="button" class="ghost danger">Start over</button>
+    </div>
+  </section>
+</main>
+
+<section class="info band">
+  <div>
+    <h2>Call your midwife, doctor or birth unit straight away if</h2>
+    <ul>
+      <li>your waters break, especially if the fluid is green, brown or smells</li>
+      <li>you have any bleeding</li>
+      <li>your baby is moving less than usual</li>
+      <li>the pain is constant or severe, or doesn't ease between contractions</li>
+      <li>you have a fever, a bad headache, blurred vision or sudden swelling</li>
+      <li>you are less than 37 weeks pregnant</li>
+      <li>you feel the urge to push, or you are worried for any reason</li>
+    </ul>
+    <p class="sos">In an emergency call your local number: 911 in the US and Canada, 999 in the UK, 112 in Europe, 000 in Australia.</p>
+  </div>
+  <div>
+    <h2>How the timing works</h2>
+    <p>Tap <b>Start</b> as a tightening begins and <b>Stop</b> as it fades. "Apart" is measured from the start of one contraction to the start of the next, which is what midwives ask for.</p>
+    <p><b>5-1-1</b> means contractions about 5 minutes apart, each lasting about a minute, for an hour. It's a common sign that active labour has started. Your care team may give you a different rule, such as 4-1-1 or 3-1-1; you can switch in Settings. Their advice always comes first.</p>
+    <p>Everything is saved the moment you tap, so you can lock your phone or close the app and pick up where you left off.</p>
+    <p class="fine">This is a timer, not medical advice.</p>
+  </div>
+</section>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toastText"></span><button id="toastUndo" type="button" hidden>Undo</button></div>
+
+<dialog id="editDlg" aria-labelledby="editTitle">
+  <form id="editForm" method="dialog">
+    <h2 id="editTitle">Edit contraction</h2>
+    <label for="eStart">Started</label>
+    <input id="eStart" type="datetime-local" step="1" required>
+    <label for="eEnd">Ended</label>
+    <input id="eEnd" type="datetime-local" step="1">
+    <p class="hint" id="eLen"></p>
+    <fieldset>
+      <legend>Strength</legend>
+      <div class="row">
+        <label class="radio"><input type="radio" name="eInt" id="eInt0" value="0"> Not set</label>
+        <label class="radio"><input type="radio" name="eInt" id="eInt1" value="1"> Mild</label>
+        <label class="radio"><input type="radio" name="eInt" id="eInt2" value="2"> Moderate</label>
+        <label class="radio"><input type="radio" name="eInt" id="eInt3" value="3"> Strong</label>
+      </div>
+    </fieldset>
+    <label for="eNote">Note</label>
+    <input id="eNote" type="text" maxlength="300" placeholder="e.g. back pain, waters broke">
+    <p id="eErr" class="err" role="alert"></p>
+    <div class="row end">
+      <button id="eDelete" type="button" class="ghost danger">Delete</button>
+      <span class="grow"></span>
+      <button id="eCancel" type="button" class="ghost">Cancel</button>
+      <button id="eSave" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="confirmDlg" aria-labelledby="confirmTitle">
+  <form method="dialog">
+    <h2 id="confirmTitle">Start over?</h2>
+    <p id="confirmText">This clears every contraction from the list. You can undo it straight afterwards.</p>
+    <div class="row end">
+      <button value="no" type="submit" class="ghost">Keep them</button>
+      <button value="yes" type="submit" class="danger">Clear all</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="settingsDlg" aria-labelledby="settingsTitle">
+  <form method="dialog">
+    <h2 id="settingsTitle">Settings</h2>
+    <fieldset>
+      <legend>Rule for active labour</legend>
+      <div id="rules"></div>
+      <p class="hint">Use the rule your midwife or hospital gave you. The app allows a few seconds' leeway for tapping: up to 15 seconds over the gap, 5 seconds under the minute.</p>
+    </fieldset>
+    <label class="radio"><input type="checkbox" id="keepAwake"> Keep the screen on while the app is open</label>
+    <p id="wakeNote" class="hint"></p>
+    <label class="radio"><input type="checkbox" id="vibrate"> Vibrate on tap</label>
+    <div class="row end"><button type="submit">Done</button></div>
+  </form>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
