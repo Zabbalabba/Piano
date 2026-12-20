@@ -165,3 +165,20 @@ export function renderNote(host, clef, name) {
   new F.Formatter().joinVoices([voice]).format([voice], 80);
   voice.draw(ctx, stave);
 }
+
+// A few whole notes on one staff, each with a label underneath (the landmark overview).
+export function renderLandmarks(host, clef, notes) {
+  const F = VF();
+  host.innerHTML = '';
+  const width = 70 + notes.length * 62;
+  const renderer = new F.Renderer(host, F.Renderer.Backends.SVG);
+  renderer.resize(width + 20, 170);
+  const ctx = renderer.getContext();
+  const stave = new F.Stave(10, 25, width);
+  stave.addClef(clef).setContext(ctx).draw();
+  const ticks = notes.map(({ note, label }) => new F.StaveNote({ clef, keys: [key(note)], duration: 'w' })
+    .addModifier(new F.Annotation(label).setFont('Inter, sans-serif', 13).setVerticalJustification(F.Annotation.VerticalJustify.BOTTOM), 0));
+  const voice = new F.Voice({ num_beats: 4 * notes.length, beat_value: 4 }).addTickables(ticks);
+  new F.Formatter().joinVoices([voice]).format([voice], width - 70);
+  voice.draw(ctx, stave);
+}

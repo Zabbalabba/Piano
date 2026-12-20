@@ -364,10 +364,20 @@ export function levelStatus(log) {
 // is why it is called the F clef) and middle C (the first ledger line above). Every other note is
 // read as a few steps from the nearest one, instead of being worked out from the treble clef.
 const BASS_LANDMARKS = [
-  { note: 'G2', is: 'G, the bottom line' },
-  { note: 'F3', is: "F, the line between the clef's two dots" },
-  { note: 'C4', is: 'middle C, the first ledger line above' },
+  { note: 'G2', is: 'G, the bottom line', label: 'Low G', how: 'The bottom line of the staff.' },
+  { note: 'F3', is: "F, the line between the clef's two dots", label: 'F', how: "The line between the clef's two dots, which is why it is called the F clef. Just below middle C." },
+  { note: 'C4', is: 'middle C, the first ledger line above', label: 'Middle C', how: 'The first ledger line above the staff, the same middle C as below the treble staff.' },
 ];
+
+// The landmarks for a reading level: those within the range of its bass-clef notes (none for the
+// treble-only levels).
+export function landmarksFor(level) {
+  const bass = readingPool(level).filter((q) => q.clef === 'bass').map((q) => staffSteps(q.note));
+  if (!bass.length) return [];
+  const lo = Math.min(...bass);
+  const hi = Math.max(...bass);
+  return BASS_LANDMARKS.filter((m) => staffSteps(m.note) >= lo && staffSteps(m.note) <= hi);
+}
 const STEP_WORDS = ['', 'one step', 'two steps', 'three steps', 'four steps', 'five steps'];
 export function landmarkHint(clef, note) {
   if (clef !== 'bass') return null;

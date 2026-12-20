@@ -9,11 +9,11 @@ import {
 import { unlock, playEvents, playNote, chime, audio, silence, loadPiano } from './audio.js';
 import { startInput, stopInput, inputMode, midiSupported, micSupported } from './input.js';
 import { createPlayer, stopAllPlayers } from './player.js';
-import { renderSheet, renderNote, renderKeySig } from './sheet.js';
+import { renderSheet, renderNote, renderKeySig, renderLandmarks } from './sheet.js';
 import { TOPICS, TOPIC_BY_ID, theoryQuestion, reviewTopic, nextTopic, recordTopic, keyboardSvg, QUESTION_COUNT, DONE_SHARE } from './theory.js';
 import {
   readingQuestion, earQuestion, levelDecision, levelStatus, READ_LEVELS, EAR_LEVELS, LEVEL_WINDOW, GRACE,
-  MAX_LEVEL, OLD_LEVELS, READ_TIME_LIMIT, READ_LEVELS_V3, ACCURATE, landmarkHint,
+  MAX_LEVEL, OLD_LEVELS, READ_TIME_LIMIT, READ_LEVELS_V3, ACCURATE, landmarkHint, landmarksFor,
   recordAnswer, isSlow, keyName, progressNotes, earLogEntry, EAR_LOG_MAX,
 } from './quiz.js';
 
@@ -513,6 +513,12 @@ function askQuestion({ kind, q, header, skip, onSkip, onAnswer, progressText = '
     }
     stop = playEvents(ev, 60);
   };
+  // The panel after a wrong answer, scrolled into view so its Next button is never below the fold.
+  const addPanel = (html) => {
+    $app.querySelector('.answers').insertAdjacentHTML('afterend', html);
+    const panel = $app.querySelector('.compare');
+    if (panel && panel.scrollIntoView) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
   const play = () => playParts([{ notes: q.notes }], q.notes && q.notes.length > 3 && q.notes.every((g) => g.length === 1) ? 0.55 : 1.1);
   const cmpBtn = (which) => $app.querySelector(`.cmp[data-v="${which}"]`);
   const both = () => playParts([{ notes: q.alt[chosen], el: cmpBtn('chosen') }, { notes: q.notes, el: cmpBtn('actual') }]);
@@ -545,7 +551,7 @@ function askQuestion({ kind, q, header, skip, onSkip, onAnswer, progressText = '
       ms = performance.now() - shownAt;
       if (!right && kind === 'theory') {
         // Why the answer is what it is, with its sound where there is one, before moving on.
-        $app.querySelector('.answers').insertAdjacentHTML('afterend', `<div class="compare">
+        addPanel(`<div class="compare">
           <p>${esc(q.why || '')}</p>
           ${q.notes && !q.listen ? '<button class="btn" data-act="play">Hear it</button>' : ''}
           <button class="btn primary" data-act="next">Next</button>
@@ -553,7 +559,7 @@ function askQuestion({ kind, q, header, skip, onSkip, onAnswer, progressText = '
         return;
       }
       if (!right && compare && q.alt && q.alt[chosen]) {
-        $app.querySelector('.answers').insertAdjacentHTML('afterend', `<div class="compare">
+        addPanel(`<div class="compare">
           <p class="muted">Hear the difference: your answer first, then what was played, from the same first note.</p>
           <button class="btn cmp" data-act="hear" data-v="chosen"><span>Your answer</span><b>${esc(chosen)}</b><i>▶</i></button>
           <button class="btn cmp" data-act="hear" data-v="actual"><span>What was played</span><b>${esc(q.answer)}</b><i>▶</i></button>
@@ -564,8 +570,14 @@ function askQuestion({ kind, q, header, skip, onSkip, onAnswer, progressText = '
       }
       // Note reading: after a wrong or slow answer, how to find the note from a landmark.
       const tip = hint && hint(right, ms);
-      if (tip) $app.querySelector('.answers').insertAdjacentHTML('afterend', `<p class="hint">${esc(tip)}</p>`);
-      setTimeout(() => onAnswer(right, ms, chosen), tip ? 3000 : right ? 650 : 1500);
+      const tipHtml = tip ? `<p class="hint">${esc(tip)}</p>` : '';
+      // A wrong answer stays on screen until you tap Next; only right answers move on by themselves.
+      if (!right) {
+        addPanel(`<div class="compare">${tipHtml}<button class="btn primary" data-act="next">Next</button></div>`);
+        return;
+      }
+      if (tip) $app.querySelector('.answers').insertAdjacentHTML('afterend', tipHtml);
+      setTimeout(() => onAnswer(right, ms, chosen), tip ? 3000 : 650);
     },
   }, () => { if (stop) stop(); clearMarks(); });
   if (kind === 'read') {
@@ -611,9 +623,11 @@ function runQuiz(kind, done) {
       </div>
       ${chips('set', [5, 10, 20, 30, 40], total)}
       <p class="note center-text">About ${Math.max(1, Math.round(total * (kind === 'read' ? 0.12 : 0.2)))} min.${kind === 'read' ? ` Aim for under ${READ_TIME_LIMIT[lvl] / 1000} seconds a note: slower right answers count half towards your level.` : ''}</p>
+      ${kind === 'read' && landmarksFor(lvl).length ? '<button class="link" data-act="landmarks">Bass clef landmarks: a quick look first</button>' : ''}
       <div class="foot"><button class="btn primary big" data-act="start">Start</button></div>
     </main>`, {
       back: () => done(0, true),
+      landmarks: () => landmarks(),
       moveUp: () => { setLevel(lvl + 1); choose(); },
       notYet: () => { S.quiz[key] = []; save(); choose(); },
       less: () => { total = Math.max(5, total - 5); choose(); },
@@ -626,6 +640,22 @@ function runQuiz(kind, done) {
         run();
       },
     });
+  };
+
+  // Optional, before a round: the bass clef notes to know on sight, and how to read the rest from them.
+  const landmarks = () => {
+    const marks = landmarksFor(S.profile.level[key]);
+    show(`<main class="page picker">
+      <div class="topbar"><button class="icon-btn" data-act="back" aria-label="Back">←</button><b>Bass clef landmarks</b><span></span></div>
+      <div class="note-card landmarks"><div id="lm"></div></div>
+      <section class="card rows">${marks.map((m) => `<div class="row"><span><b>${esc(m.label)}</b><small>${esc(m.how)}</small></span></div>`).join('')}</section>
+      <p class="note">Know these on sight. For any other note, name the nearest landmark first, then count: from a line to the space next to it is one step. So the space just above F is G${marks.some((m) => m.note === 'G2') ? ', and the space just above the bottom line is A' : ''}.</p>
+      <div class="foot"><button class="btn primary big" data-act="start">Start · ${total} questions</button></div>
+    </main>`, {
+      back: () => choose(),
+      start: async () => { S.settings.quizCount = total; save(); await unlock(); run(); },
+    });
+    try { renderLandmarks(document.getElementById('lm'), 'bass', marks); } catch (err) { console.error(err); }
   };
 
   const run = () => {

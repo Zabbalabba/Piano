@@ -36,7 +36,9 @@ and installs to a phone's home screen.
   6) count half towards moving up; a new clef gets more time again (3 s, then 2.5 s). No step back is
   offered for answers that are mostly right but slow, or from the first bass level to the treble clef.
   After a wrong or slow bass-clef answer, a hint shows how to find the note from a landmark (low G on
-  the bottom line, F between the clef's dots, middle C). Ear questions start anywhere from C3 to C5, never on a note just
+  the bottom line, F between the clef's dots, middle C); an optional overview of the landmarks for
+  your level can be opened before a round. Wrong answers stay on screen until you tap Next; only
+  right answers move on by themselves. Ear questions start anywhere from C3 to C5, never on a note just
   heard.
 - **No tempo limit**: play as fast as you can, and progress follows.
 - **New keys**: once you master a genre or foundation exercise, it returns (after a couple of sessions,
