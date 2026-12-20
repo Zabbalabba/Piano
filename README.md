@@ -16,8 +16,8 @@ It's a timer, not medical advice: always follow your midwife's or doctor's guida
   bar counts up to the full hour.
 - **Strength**: after each contraction you can mark it as mild, moderate or
   strong. This is optional.
-- **History**: tap any row to fix the start or end time, add a note or
-  delete it. Use **Add a missed one** if you forgot to time a contraction.
+- **History**: tap any row to fix the start time or how long it lasted
+  (minutes and seconds), add a note or delete it. Use **Add a missed one** if you forgot to time a contraction.
 - **Undo**: reverses the last action, including **Start over**.
 - **Copy summary for midwife**: puts a short plain-text summary on the
   clipboard, ready to read out over the phone or paste.

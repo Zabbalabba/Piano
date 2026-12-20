@@ -49,7 +49,7 @@
       <p>Still going? Contractions rarely last over two minutes. You may have forgotten to stop the timer.</p>
       <div class="row">
         <button id="stuckStop" type="button">Stop now</button>
-        <button id="stuckEdit" type="button" class="ghost">Set the end time</button>
+        <button id="stuckEdit" type="button" class="ghost">Enter how long it lasted</button>
       </div>
     </div>
 
@@ -126,8 +126,13 @@
     <h2 id="editTitle">Edit contraction</h2>
     <label for="eStart">Started</label>
     <input id="eStart" type="datetime-local" step="1" required>
-    <label for="eEnd">Ended</label>
-    <input id="eEnd" type="datetime-local" step="1">
+    <fieldset>
+      <legend>Lasted</legend>
+      <div class="row dur">
+        <label class="inl"><input id="eMin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" aria-label="Minutes"> min</label>
+        <label class="inl"><input id="eSec" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" aria-label="Seconds"> sec</label>
+      </div>
+    </fieldset>
     <p class="hint" id="eLen"></p>
     <fieldset>
       <legend>Strength</legend>

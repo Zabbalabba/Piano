@@ -1,7 +1,7 @@
 // Offline support: the whole app is cached on first visit, so it opens and
 // works with no signal (hospital car parks, lifts, flight mode).
 // Bump VERSION whenever any file changes.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = `contraction-timer-${VERSION}`;
 const FILES = [
   './', 'index.html', 'styles.css', 'js/app.js', 'js/labour.js', 'js/store.js', 'js/sync.js',

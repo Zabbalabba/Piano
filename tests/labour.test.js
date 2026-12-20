@@ -158,3 +158,23 @@ test('only one contraction can be running', () => {
   assert.equal(f.find(c => c.id === 'a').end, 200);
   assert.equal(f.find(c => c.id === 'b').end, null);
 });
+
+import { splitDuration, parseDuration } from '../js/labour.js';
+
+test('duration fields round-trip in minutes and seconds', () => {
+  assert.deepEqual(splitDuration(65 * SEC), { m: '1', s: '05' });
+  assert.deepEqual(splitDuration(59.6 * SEC), { m: '1', s: '00' });
+  assert.deepEqual(splitDuration(null), { m: '', s: '' });
+  assert.equal(parseDuration('1', '5'), 65 * SEC);
+  assert.equal(parseDuration('', '45'), 45 * SEC);
+  assert.equal(parseDuration('2', ''), 2 * MIN);
+  assert.equal(parseDuration(' ', ''), null);
+});
+
+test('duration fields reject nonsense', () => {
+  assert.equal(typeof parseDuration('1', '75'), 'string');
+  assert.equal(typeof parseDuration('0', '0'), 'string');
+  assert.equal(typeof parseDuration('16', '0'), 'string');
+  assert.equal(typeof parseDuration('1.5', ''), 'string');
+  assert.equal(typeof parseDuration('-1', ''), 'string');
+});

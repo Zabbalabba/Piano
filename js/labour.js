@@ -193,3 +193,23 @@ export function csv(list) {
   ].join(','));
   return ['start,end,duration_seconds,seconds_since_previous_start,intensity,note', ...rows].join('\n') + '\n';
 }
+
+// Duration <-> minutes and seconds fields, rounded to the nearest second.
+export function splitDuration(ms) {
+  if (ms == null || !isFinite(ms)) return { m: '', s: '' };
+  const total = Math.max(0, Math.round(ms / SEC));
+  return { m: String(Math.floor(total / 60)), s: String(total % 60).padStart(2, '0') };
+}
+
+// Returns milliseconds, null when both fields are empty, or an error string.
+export function parseDuration(mText, sText) {
+  const m = String(mText ?? '').trim(), s = String(sText ?? '').trim();
+  if (!m && !s) return null;
+  if ((m && !/^\d{1,2}$/.test(m)) || (s && !/^\d{1,2}$/.test(s))) return 'Use whole numbers for minutes and seconds.';
+  const mins = Number(m || 0), secs = Number(s || 0);
+  if (secs > 59) return 'Seconds go from 0 to 59.';
+  const ms = (mins * 60 + secs) * SEC;
+  if (ms <= 0) return 'It has to last at least a second.';
+  if (ms > 15 * MIN) return 'That is over 15 minutes. Check the duration.';
+  return ms;
+}

@@ -1,6 +1,6 @@
 import {
   RULES, active, annotate, visible, windowStats, evaluate,
-  clock, dur, timeOfDay, summary, csv, INTENSITY, MIN, SEC,
+  clock, dur, timeOfDay, summary, csv, INTENSITY, MIN, SEC, splitDuration, parseDuration,
 } from './labour.js';
 import { load, save, merge, clean, newId, fixOverlaps, storageAvailable, STORAGE_KEY } from './store.js';
 import { startSync } from './sync.js';
@@ -263,7 +263,11 @@ import { startSync } from './sync.js';
   // "YYYY-MM-DDTHH:MM(:SS)" without a zone parses as local time.
   const fromInput = v => (v ? new Date(v).getTime() : null);
 
-  let editing = null; // { id, isNew }
+  // The form shows a start time and a duration in minutes and seconds.
+  // Underneath, a contraction is still stored as exact start and end
+  // timestamps. Fields left untouched keep their exact original values, so
+  // opening and saving never rounds anything.
+  let editing = null; // { id, isNew, running, orig: { startText, start, mText, sText, duration } }
 
   function openEdit(id, isNew = false) {
     const now = Date.now();
@@ -271,10 +275,16 @@ import { startSync } from './sync.js';
       ? { id: newId(now), start: now - 2 * MIN, end: now - MIN, intensity: 0, note: '' }
       : list().find(x => x.id === id);
     if (!c) return;
-    editing = { id: c.id, isNew };
+    const duration = c.end != null ? c.end - c.start : null;
+    const parts = splitDuration(duration);
+    editing = {
+      id: c.id, isNew, running: !isNew && c.end == null,
+      orig: { startText: toInput(c.start), start: c.start, mText: parts.m, sText: parts.s, duration },
+    };
     $('editTitle').textContent = isNew ? 'Add a missed contraction' : 'Edit contraction';
-    $('eStart').value = toInput(c.start);
-    $('eEnd').value = toInput(c.end);
+    $('eStart').value = editing.orig.startText;
+    $('eMin').value = parts.m;
+    $('eSec').value = parts.s;
     $(`eInt${c.intensity || 0}`).checked = true;
     $('eNote').value = c.note || '';
     $('eDelete').hidden = isNew;
@@ -283,24 +293,38 @@ import { startSync } from './sync.js';
     $('editDlg').showModal();
   }
 
+  // Reads the form, keeping exact original values for untouched fields.
+  function readTimes() {
+    const o = editing.orig;
+    const startText = $('eStart').value;
+    const start = startText === o.startText ? o.start : fromInput(startText);
+    const mText = $('eMin').value, sText = $('eSec').value;
+    const duration = mText.trim() === o.mText && sText.trim() === o.sText ? o.duration : parseDuration(mText, sText);
+    return { start, duration };
+  }
+
+  const timeWithSeconds = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+
   function showLen() {
-    const s = fromInput($('eStart').value), e = fromInput($('eEnd').value);
-    $('eLen').textContent = s && e && e > s ? `Lasted ${dur(e - s)}` : (e ? '' : 'Leave "Ended" empty if it is still going.');
+    const { start, duration } = readTimes();
+    let text = '';
+    if (duration == null) text = editing.running ? 'Still being timed. Leave empty to keep timing.' : '';
+    else if (typeof duration === 'number' && start && !isNaN(start)) text = `Started ${timeWithSeconds(start)}, ended ${timeWithSeconds(start + duration)}`;
+    $('eLen').textContent = text;
   }
 
   function saveEdit(ev) {
     ev.preventDefault();
     const now = Date.now();
-    const start = fromInput($('eStart').value);
-    const end = fromInput($('eEnd').value);
+    const { start, duration } = readTimes();
     const err = msg => { $('eErr').textContent = msg; };
     if (!start || isNaN(start)) return err('Enter when it started.');
     if (start > now + MIN) return err('The start time is in the future.');
-    if (end != null && (isNaN(end) || end <= start)) return err('It has to end after it starts.');
-    if (end != null && end > now + MIN) return err('The end time is in the future.');
-    if (end != null && end - start > 15 * MIN) return err('That is over 15 minutes. Check the times.');
+    if (typeof duration === 'string') return err(duration);
+    if (duration == null && !editing.running) return err('Enter how long it lasted.');
+    const end = duration == null ? null : start + duration;
+    if (end != null && end > now + MIN) return err('That would end in the future. Check the start time and duration.');
     const others = visible(list()).filter(c => c.id !== editing.id);
-    if (end == null && others.some(c => c.end == null)) return err('Another contraction is already being timed.');
     const clash = others.find(c => start < (c.end ?? now) && (end ?? now) > c.start);
     if (clash) return err(`That overlaps the contraction at ${timeOfDay(clash.start)}.`);
     const intensity = Number(document.querySelector('input[name=eInt]:checked')?.value || 0);
@@ -420,7 +444,8 @@ import { startSync } from './sync.js';
   $('add').addEventListener('click', () => openEdit(null, true));
   $('editForm').addEventListener('submit', saveEdit);
   $('eStart').addEventListener('input', showLen);
-  $('eEnd').addEventListener('input', showLen);
+  $('eMin').addEventListener('input', showLen);
+  $('eSec').addEventListener('input', showLen);
   $('eCancel').addEventListener('click', () => $('editDlg').close());
   $('eDelete').addEventListener('click', () => {
     update(editing.id, { deleted: true }, 'delete');
